@@ -28,7 +28,10 @@ services:
         condition: service_healthy
 
   web:
-    build: ./apps/web
+    build:
+      context: ./apps/web
+      args:
+        API_URL: http://api:8000
     environment:
       API_URL: http://api:8000
     ports:

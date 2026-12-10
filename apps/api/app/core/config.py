@@ -13,5 +13,12 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:3000"]
     environment: str = "development"
 
+    # Authentification
+    # En production : une valeur longue et aléatoire (ex. `openssl rand -hex 32`).
+    jwt_secret: str = "dev-secret-a-changer-en-production"
+    jwt_expire_minutes: int = 8 * 60  # une journée de travail
+    cookie_name: str = "access_token"
+    cookie_secure: bool = False  # True en production (HTTPS)
+
 
 settings = Settings()

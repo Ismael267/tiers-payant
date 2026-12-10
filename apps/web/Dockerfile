@@ -5,6 +5,9 @@ RUN npm ci || npm install
 
 FROM node:22-alpine AS build
 WORKDIR /app
+# Les redirections /api/* sont figées au build : l'adresse de l'API doit être connue ici.
+ARG API_URL=http://api:8000
+ENV API_URL=$API_URL
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build

@@ -28,6 +28,40 @@ docker compose up --build
 - API : http://localhost:8000 (documentation : http://localhost:8000/docs)
 - Web : http://localhost:3000
 
+## Créer une clinique et se connecter
+
+Une clinique et son premier gérant se créent en ligne de commande (le mot de
+passe est demandé au clavier, 10 caractères minimum) :
+
+```bash
+# Avec Docker
+docker compose exec api python -m app.cli create-clinic \
+  --name "Clinique Démo" --commune Cocody \
+  --manager-name "Awa Koné" --email gerant@exemple.ci
+
+# Sans Docker (depuis apps/api)
+python -m app.cli create-clinic --name "Clinique Démo" \
+  --manager-name "Awa Koné" --email gerant@exemple.ci
+```
+
+Connectez-vous ensuite sur http://localhost:3000. Le gérant peut créer les
+comptes de son équipe avec `POST /users` (accueil, facturation, gérant).
+
+### Comment marche l'authentification
+
+- `POST /auth/login` vérifie le mot de passe (Argon2) et pose un cookie
+  `access_token` (JWT, `HttpOnly`, `SameSite=Lax`, 8 h).
+- Le navigateur appelle l'API via `/api/*` sur le domaine de l'interface
+  (redirection Next.js) : pas de CORS, cookie « first-party ».
+- Chaque route protégée utilise `CurrentContext` ou `ManagerContext`
+  (`app/api/deps.py`) : la session SQL est automatiquement limitée à la
+  clinique de l'utilisateur connecté.
+- Avant la connexion, la clinique est inconnue : la recherche de l'utilisateur
+  par email passe par la fonction SQL `auth_lookup_user` (migration 0003), seule
+  exception à l'isolation.
+- En production : définir `JWT_SECRET` (valeur longue et aléatoire) et
+  `COOKIE_SECURE=true`.
+
 ## Développement sans Docker
 
 ```bash
@@ -80,7 +114,7 @@ npm run dev
 
 ## Prochaines étapes
 
-1. Authentification (JWT en cookie httpOnly) et rôles
+1. ~~Authentification (JWT en cookie httpOnly) et rôles~~ ✅
 2. CRUD payeurs et conventions
 3. Saisie des dossiers avec `compute_split` et `check_claim`
 4. Génération des bordereaux (PDF avec WeasyPrint, Excel)
