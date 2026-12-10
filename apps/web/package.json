@@ -1,0 +1,23 @@
+{
+  "name": "tiers-payant-web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "api:types": "openapi-typescript http://localhost:8000/openapi.json -o src/lib/api-types.ts"
+  },
+  "dependencies": {
+    "next": "^15.1.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "openapi-typescript": "^7.4.0",
+    "typescript": "^5.6"
+  }
+}
