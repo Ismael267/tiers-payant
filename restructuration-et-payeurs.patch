@@ -1,0 +1,3621 @@
+From fe232734ae40f2e69c663c03b4a6ab650107382a Mon Sep 17 00:00:00 2001
+From: Ismael267 <77760562+Ismael267@users.noreply.github.com>
+Date: Fri, 11 Dec 2026 09:22:56 +0000
+Subject: [PATCH 1/2] Restructure backend: apps/api -> backend/
+
+New layout:
+- app/api: routes per module, aggregated in router.py; deps.py
+- app/core: config, database (was db/session.py), security, cors
+- app/models: one file per domain (was a single tables.py)
+- app/schemas: Pydantic schemas moved out of the routes
+- app/services: pure business rules (was domain/)
+- app/integrations, app/utils: placeholders for external services
+- docs/onboarding.md: developer onboarding guide
+- requirements.txt / requirements-dev.txt replace pyproject.toml
+- .env.example moved to backend/
+
+Also declares the case-insensitive email index in the User model so
+autogenerate no longer proposes dropping it. Docker, CI and README updated.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QQ9SGVsSf4Kjhjtn3YCoZp
+---
+ .github/workflows/ci.yml                      |   7 +-
+ README.md                                     |  42 +-
+ apps/api/app/domain/__init__.py               |   0
+ apps/api/app/main.py                          |  23 --
+ apps/api/app/models/__init__.py               |   6 -
+ apps/api/app/models/tables.py                 | 370 ------------------
+ apps/api/pyproject.toml                       |  33 --
+ apps/api/tests/__init__.py                    |   0
+ backend/.dockerignore                         |   7 +
+ .env.example => backend/.env.example          |   0
+ {apps/api => backend}/Dockerfile              |   3 +-
+ {apps/api => backend}/alembic.ini             |   0
+ {apps/api => backend}/alembic/env.py          |   0
+ {apps/api => backend}/alembic/script.py.mako  |   0
+ .../alembic/versions/0001_initial_schema.py   |   0
+ .../versions/0002_row_level_security.py       |   0
+ .../alembic/versions/0003_auth_lookup.py      |   0
+ {apps/api => backend}/app/__init__.py         |   0
+ {apps/api => backend}/app/api/__init__.py     |   0
+ {apps/api => backend}/app/api/auth.py         |  21 +-
+ {apps/api => backend}/app/api/deps.py         |   2 +-
+ backend/app/api/router.py                     |  14 +
+ backend/app/api/system.py                     |  10 +
+ {apps/api => backend}/app/api/users.py        |  29 +-
+ {apps/api => backend}/app/cli.py              |   0
+ {apps/api => backend}/app/core/__init__.py    |   0
+ {apps/api => backend}/app/core/config.py      |   0
+ backend/app/core/cors.py                      |  20 +
+ .../app/core/database.py                      |   0
+ {apps/api => backend}/app/core/security.py    |   0
+ backend/app/integrations/__init__.py          |   6 +
+ backend/app/main.py                           |  11 +
+ backend/app/models/__init__.py                |  78 ++++
+ backend/app/models/audit.py                   |  31 ++
+ {apps/api => backend}/app/models/base.py      |  14 +-
+ backend/app/models/batch.py                   |  66 ++++
+ backend/app/models/claim.py                   | 104 +++++
+ backend/app/models/clinic.py                  |  17 +
+ backend/app/models/dispute.py                 |  40 ++
+ {apps/api => backend}/app/models/enums.py     |   0
+ backend/app/models/patient.py                 |  45 +++
+ backend/app/models/payer.py                   |  63 +++
+ backend/app/models/payment.py                 |  52 +++
+ backend/app/models/user.py                    |  22 ++
+ backend/app/schemas/__init__.py               |   5 +
+ backend/app/schemas/auth.py                   |  21 +
+ backend/app/schemas/user.py                   |  27 ++
+ backend/app/services/__init__.py              |   8 +
+ .../domain => backend/app/services}/claims.py |   0
+ .../app/services}/receivables.py              |   0
+ backend/app/utils/__init__.py                 |   5 +
+ backend/docs/onboarding.md                    | 112 ++++++
+ backend/pytest.ini                            |   3 +
+ backend/requirements-dev.txt                  |   5 +
+ backend/requirements.txt                      |  10 +
+ backend/ruff.toml                             |   2 +
+ .../api/app/db => backend/tests}/__init__.py  |   0
+ {apps/api => backend}/tests/test_auth.py      |   0
+ {apps/api => backend}/tests/test_claims.py    |   2 +-
+ {apps/api => backend}/tests/test_health.py    |   0
+ .../api => backend}/tests/test_receivables.py |   2 +-
+ {apps/api => backend}/tests/test_rls.py       |   2 +-
+ docker-compose.yml                            |   4 +-
+ 63 files changed, 843 insertions(+), 501 deletions(-)
+ delete mode 100644 apps/api/app/domain/__init__.py
+ delete mode 100644 apps/api/app/main.py
+ delete mode 100644 apps/api/app/models/__init__.py
+ delete mode 100644 apps/api/app/models/tables.py
+ delete mode 100644 apps/api/pyproject.toml
+ delete mode 100644 apps/api/tests/__init__.py
+ create mode 100644 backend/.dockerignore
+ rename .env.example => backend/.env.example (100%)
+ rename {apps/api => backend}/Dockerfile (79%)
+ rename {apps/api => backend}/alembic.ini (100%)
+ rename {apps/api => backend}/alembic/env.py (100%)
+ rename {apps/api => backend}/alembic/script.py.mako (100%)
+ rename {apps/api => backend}/alembic/versions/0001_initial_schema.py (100%)
+ rename {apps/api => backend}/alembic/versions/0002_row_level_security.py (100%)
+ rename {apps/api => backend}/alembic/versions/0003_auth_lookup.py (100%)
+ rename {apps/api => backend}/app/__init__.py (100%)
+ rename {apps/api => backend}/app/api/__init__.py (100%)
+ rename {apps/api => backend}/app/api/auth.py (88%)
+ rename {apps/api => backend}/app/api/deps.py (97%)
+ create mode 100644 backend/app/api/router.py
+ create mode 100644 backend/app/api/system.py
+ rename {apps/api => backend}/app/api/users.py (64%)
+ rename {apps/api => backend}/app/cli.py (100%)
+ rename {apps/api => backend}/app/core/__init__.py (100%)
+ rename {apps/api => backend}/app/core/config.py (100%)
+ create mode 100644 backend/app/core/cors.py
+ rename apps/api/app/db/session.py => backend/app/core/database.py (100%)
+ rename {apps/api => backend}/app/core/security.py (100%)
+ create mode 100644 backend/app/integrations/__init__.py
+ create mode 100644 backend/app/main.py
+ create mode 100644 backend/app/models/__init__.py
+ create mode 100644 backend/app/models/audit.py
+ rename {apps/api => backend}/app/models/base.py (83%)
+ create mode 100644 backend/app/models/batch.py
+ create mode 100644 backend/app/models/claim.py
+ create mode 100644 backend/app/models/clinic.py
+ create mode 100644 backend/app/models/dispute.py
+ rename {apps/api => backend}/app/models/enums.py (100%)
+ create mode 100644 backend/app/models/patient.py
+ create mode 100644 backend/app/models/payer.py
+ create mode 100644 backend/app/models/payment.py
+ create mode 100644 backend/app/models/user.py
+ create mode 100644 backend/app/schemas/__init__.py
+ create mode 100644 backend/app/schemas/auth.py
+ create mode 100644 backend/app/schemas/user.py
+ create mode 100644 backend/app/services/__init__.py
+ rename {apps/api/app/domain => backend/app/services}/claims.py (100%)
+ rename {apps/api/app/domain => backend/app/services}/receivables.py (100%)
+ create mode 100644 backend/app/utils/__init__.py
+ create mode 100644 backend/docs/onboarding.md
+ create mode 100644 backend/pytest.ini
+ create mode 100644 backend/requirements-dev.txt
+ create mode 100644 backend/requirements.txt
+ create mode 100644 backend/ruff.toml
+ rename {apps/api/app/db => backend/tests}/__init__.py (100%)
+ rename {apps/api => backend}/tests/test_auth.py (100%)
+ rename {apps/api => backend}/tests/test_claims.py (95%)
+ rename {apps/api => backend}/tests/test_health.py (100%)
+ rename {apps/api => backend}/tests/test_receivables.py (91%)
+ rename {apps/api => backend}/tests/test_rls.py (98%)
+
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 4d82c00..8d62277 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -20,7 +20,7 @@ jobs:
+           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+     defaults:
+       run:
+-        working-directory: apps/api
++        working-directory: backend
+     env:
+       DATABASE_URL: postgresql+psycopg://tp_app:tp_app@localhost:5432/tierspayant
+       MIGRATIONS_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/tierspayant
+@@ -29,10 +29,11 @@ jobs:
+       - uses: actions/setup-python@v5
+         with:
+           python-version: "3.12"
+-      - run: pip install -e ".[dev]"
++      - run: pip install -r requirements-dev.txt
+       - name: Rôle applicatif
+-        run: PGPASSWORD=postgres psql -h localhost -U postgres -d tierspayant -f ../../infra/postgres/init.sql
++        run: PGPASSWORD=postgres psql -h localhost -U postgres -d tierspayant -f ../infra/postgres/init.sql
+       - run: alembic upgrade head
++      - run: ruff check app tests --select F,E9
+       - run: pytest -q
+ 
+   web:
+diff --git a/README.md b/README.md
+index 5f9bd07..dee7481 100644
+--- a/README.md
++++ b/README.md
+@@ -9,19 +9,33 @@ créances, relances et paiements.
+ ## Structure
+ 
+ ```
+-apps/
+-  api/   FastAPI + SQLAlchemy 2 + Alembic (toute la logique métier)
+-  web/   Next.js (interface uniquement)
+-infra/
+-  postgres/init.sql   rôle applicatif tp_app (soumis à la RLS)
++backend/             FastAPI + SQLAlchemy 2 + Alembic (toute la logique métier)
++├── app/
++│   ├── api/          routes par module (auth, users…) + dépendances
++│   ├── core/         config, base de données, sécurité, CORS
++│   ├── integrations/ services externes (WhatsApp, Santé Connect…)
++│   ├── models/       modèles SQLAlchemy (un fichier par domaine)
++│   ├── schemas/      schémas Pydantic (entrées / sorties)
++│   ├── services/     règles métier pures (calculs, contrôles, créances)
++│   ├── utils/        utilitaires (email, S3, CinetPay, PDF…)
++│   ├── cli.py        commandes d'administration
++│   └── main.py       point d'entrée
++├── alembic/          migrations
++├── tests/
++├── docs/             documentation (onboarding développeur)
++├── .env.example      modèle de configuration (copier en .env)
++└── requirements.txt
++apps/web/            Next.js (interface uniquement)
++infra/postgres/      rôle applicatif tp_app (soumis à la RLS)
+ docker-compose.yml
+-.github/workflows/ci.yml
+ ```
+ 
++Le guide détaillé pour démarrer est dans [`backend/docs/onboarding.md`](backend/docs/onboarding.md).
++
+ ## Démarrage rapide
+ 
+ ```bash
+-cp .env.example .env
++cp backend/.env.example backend/.env
+ docker compose up --build
+ ```
+ 
+@@ -39,7 +53,7 @@ docker compose exec api python -m app.cli create-clinic \
+   --name "Clinique Démo" --commune Cocody \
+   --manager-name "Awa Koné" --email gerant@exemple.ci
+ 
+-# Sans Docker (depuis apps/api)
++# Sans Docker (depuis backend/)
+ python -m app.cli create-clinic --name "Clinique Démo" \
+   --manager-name "Awa Koné" --email gerant@exemple.ci
+ ```
+@@ -69,9 +83,9 @@ comptes de son équipe avec `POST /users` (accueil, facturation, gérant).
+ docker compose up db -d
+ 
+ # API
+-cd apps/api
+-python -m venv .venv && source .venv/bin/activate
+-pip install -e ".[dev]"
++cd backend
++python -m venv .venv && source .venv/bin/activate   # Windows : .venv\Scripts\activate
++pip install -r requirements-dev.txt
+ alembic upgrade head
+ uvicorn app.main:app --reload
+ pytest
+@@ -85,12 +99,12 @@ npm run dev
+ ## Principes
+ 
+ - **Montants en entiers (FCFA).** Jamais de nombres décimaux pour l'argent.
+-- **Logique métier dans l'API uniquement** (`app/domain/`), couverte par des tests.
++- **Logique métier dans l'API uniquement** (`app/services/`), couverte par des tests.
+ - **Isolation des cliniques par Row-Level Security PostgreSQL.** Chaque
+-  transaction positionne `app.clinic_id` (voir `app/db/session.py`) ; sans lui,
++  transaction positionne `app.clinic_id` (voir `app/core/database.py`) ; sans lui,
+   aucune ligne n'est visible. L'API se connecte avec le rôle `tp_app`, qui
+   n'est pas superutilisateur. Les migrations utilisent le propriétaire des tables.
+-- **Retards et reste dû calculés, jamais stockés** (`app/domain/receivables.py`).
++- **Retards et reste dû calculés, jamais stockés** (`app/services/receivables.py`).
+ - **Données de santé minimales :** pas de diagnostic ni de dossier médical.
+ 
+ ## Modèle de données (V1)
+diff --git a/apps/api/app/domain/__init__.py b/apps/api/app/domain/__init__.py
+deleted file mode 100644
+index e69de29..0000000
+diff --git a/apps/api/app/main.py b/apps/api/app/main.py
+deleted file mode 100644
+index f8daef8..0000000
+--- a/apps/api/app/main.py
++++ /dev/null
+@@ -1,23 +0,0 @@
+-from fastapi import FastAPI
+-from fastapi.middleware.cors import CORSMiddleware
+-
+-from app.api import auth, users
+-from app.core.config import settings
+-
+-app = FastAPI(title="Tiers Payant API", version="0.1.0")
+-
+-app.add_middleware(
+-    CORSMiddleware,
+-    allow_origins=settings.cors_origins,
+-    allow_credentials=True,
+-    allow_methods=["*"],
+-    allow_headers=["*"],
+-)
+-
+-app.include_router(auth.router)
+-app.include_router(users.router)
+-
+-
+-@app.get("/health", tags=["system"])
+-def health() -> dict[str, str]:
+-    return {"status": "ok"}
+diff --git a/apps/api/app/models/__init__.py b/apps/api/app/models/__init__.py
+deleted file mode 100644
+index 372c9e7..0000000
+--- a/apps/api/app/models/__init__.py
++++ /dev/null
+@@ -1,6 +0,0 @@
+-from .base import Base
+-from .enums import *  # noqa: F403
+-from .tables import *  # noqa: F403
+-from .tables import TENANT_TABLES
+-
+-__all__ = ["Base", "TENANT_TABLES"]
+diff --git a/apps/api/app/models/tables.py b/apps/api/app/models/tables.py
+deleted file mode 100644
+index 695c9db..0000000
+--- a/apps/api/app/models/tables.py
++++ /dev/null
+@@ -1,370 +0,0 @@
+-"""Modèle de données V1 : suivi du tiers payant pour les cliniques."""
+-
+-import uuid
+-from datetime import date, datetime
+-
+-from sqlalchemy import (
+-    BigInteger,
+-    Boolean,
+-    CheckConstraint,
+-    Date,
+-    DateTime,
+-    ForeignKey,
+-    Index,
+-    Integer,
+-    String,
+-    Text,
+-    UniqueConstraint,
+-    func,
+-)
+-from sqlalchemy.dialects.postgresql import JSONB, UUID
+-from sqlalchemy.orm import Mapped, mapped_column, relationship
+-
+-from .base import Base, TenantMixin, Timestamps, UUIDPk, str_enum
+-from .enums import (
+-    BatchSource,
+-    BatchStatus,
+-    ClaimStatus,
+-    DisputeStatus,
+-    DisputeType,
+-    DocumentType,
+-    PayerChannel,
+-    PayerType,
+-    PaymentMethod,
+-    ReminderChannel,
+-    UserRole,
+-)
+-
+-
+-def fk(target: str, *, nullable: bool = False, ondelete: str = "RESTRICT"):
+-    return mapped_column(
+-        UUID(as_uuid=True),
+-        ForeignKey(target, ondelete=ondelete),
+-        index=True,
+-        nullable=nullable,
+-    )
+-
+-
+-# --------------------------------------------------------------------------
+-# Clinique et utilisateurs
+-# --------------------------------------------------------------------------
+-
+-
+-class Clinic(UUIDPk, Timestamps, Base):
+-    __tablename__ = "clinics"
+-
+-    name: Mapped[str] = mapped_column(String(200))
+-    commune: Mapped[str | None] = mapped_column(String(100))
+-    phone: Mapped[str | None] = mapped_column(String(30))
+-    plan: Mapped[str] = mapped_column(String(30), default="pilot", server_default="pilot")
+-
+-
+-class User(UUIDPk, TenantMixin, Timestamps, Base):
+-    __tablename__ = "users"
+-
+-    full_name: Mapped[str] = mapped_column(String(200))
+-    email: Mapped[str] = mapped_column(String(254), unique=True)
+-    phone: Mapped[str | None] = mapped_column(String(30))
+-    password_hash: Mapped[str] = mapped_column(String(255))
+-    role: Mapped[UserRole] = mapped_column(str_enum(UserRole, "user_role"))
+-    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+-
+-
+-# --------------------------------------------------------------------------
+-# Payeurs et conventions
+-# --------------------------------------------------------------------------
+-
+-
+-class Payer(UUIDPk, TenantMixin, Timestamps, Base):
+-    __tablename__ = "payers"
+-    __table_args__ = (UniqueConstraint("clinic_id", "name", name="uq_payers_clinic_name"),)
+-
+-    name: Mapped[str] = mapped_column(String(200))
+-    payer_type: Mapped[PayerType] = mapped_column(str_enum(PayerType, "payer_type"))
+-    channel: Mapped[PayerChannel] = mapped_column(str_enum(PayerChannel, "payer_channel"))
+-    contact_email: Mapped[str | None] = mapped_column(String(254))
+-    contact_phone: Mapped[str | None] = mapped_column(String(30))
+-    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+-
+-    conventions: Mapped[list["Convention"]] = relationship(back_populates="payer")
+-
+-
+-class Convention(UUIDPk, TenantMixin, Timestamps, Base):
+-    """Règles d'un payeur pour la clinique, versionnées par dates de validité."""
+-
+-    __tablename__ = "conventions"
+-    __table_args__ = (
+-        CheckConstraint("coverage_rate BETWEEN 0 AND 100", name="coverage_rate_range"),
+-        CheckConstraint("payment_delay_days >= 0", name="payment_delay_positive"),
+-        CheckConstraint(
+-            "ceiling_per_claim IS NULL OR ceiling_per_claim > 0", name="ceiling_positive"
+-        ),
+-        CheckConstraint("valid_to IS NULL OR valid_to >= valid_from", name="valid_period"),
+-    )
+-
+-    payer_id: Mapped[uuid.UUID] = fk("payers.id", ondelete="CASCADE")
+-    coverage_rate: Mapped[int] = mapped_column(Integer)  # en %, ex. 80
+-    ceiling_per_claim: Mapped[int | None] = mapped_column(BigInteger)  # FCFA
+-    payment_delay_days: Mapped[int] = mapped_column(Integer, default=60, server_default="60")
+-    required_documents: Mapped[list[str]] = mapped_column(
+-        JSONB, default=list, server_default="[]"
+-    )  # liste de DocumentType
+-    batch_format: Mapped[str | None] = mapped_column(String(50))
+-    valid_from: Mapped[date] = mapped_column(Date)
+-    valid_to: Mapped[date | None] = mapped_column(Date)
+-
+-    payer: Mapped[Payer] = relationship(back_populates="conventions")
+-
+-
+-# --------------------------------------------------------------------------
+-# Patients et couvertures
+-# --------------------------------------------------------------------------
+-
+-
+-class Patient(UUIDPk, TenantMixin, Timestamps, Base):
+-    __tablename__ = "patients"
+-    __table_args__ = (Index("ix_patients_clinic_cmu", "clinic_id", "cmu_number"),)
+-
+-    full_name: Mapped[str] = mapped_column(String(200))
+-    cmu_number: Mapped[str | None] = mapped_column(String(50))
+-    phone: Mapped[str | None] = mapped_column(String(30))
+-    birth_date: Mapped[date | None] = mapped_column(Date)
+-
+-    coverages: Mapped[list["Coverage"]] = relationship(back_populates="patient")
+-
+-
+-class Coverage(UUIDPk, TenantMixin, Timestamps, Base):
+-    """Une couverture = un patient chez un payeur (CMU, assurance, mutuelle...)."""
+-
+-    __tablename__ = "coverages"
+-
+-    patient_id: Mapped[uuid.UUID] = fk("patients.id", ondelete="CASCADE")
+-    payer_id: Mapped[uuid.UUID] = fk("payers.id")
+-    member_number: Mapped[str] = mapped_column(String(80))
+-    valid_until: Mapped[date | None] = mapped_column(Date)
+-    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+-
+-    patient: Mapped[Patient] = relationship(back_populates="coverages")
+-    payer: Mapped[Payer] = relationship()
+-
+-
+-# --------------------------------------------------------------------------
+-# Bordereaux, dossiers, actes, documents
+-# --------------------------------------------------------------------------
+-
+-
+-class Batch(UUIDPk, TenantMixin, Timestamps, Base):
+-    """Bordereau : regroupement mensuel des dossiers envoyés à un payeur."""
+-
+-    __tablename__ = "batches"
+-    __table_args__ = (
+-        UniqueConstraint("clinic_id", "reference", name="uq_batches_clinic_reference"),
+-        CheckConstraint("total_amount >= 0", name="total_positive"),
+-        CheckConstraint("period_month ~ '^[0-9]{4}-[0-9]{2}$'", name="period_format"),
+-    )
+-
+-    payer_id: Mapped[uuid.UUID] = fk("payers.id")
+-    reference: Mapped[str] = mapped_column(String(80))
+-    period_month: Mapped[str] = mapped_column(String(7))  # "YYYY-MM"
+-    status: Mapped[BatchStatus] = mapped_column(
+-        str_enum(BatchStatus, "batch_status"), default=BatchStatus.DRAFT
+-    )
+-    source: Mapped[BatchSource] = mapped_column(
+-        str_enum(BatchSource, "batch_source"), default=BatchSource.APP
+-    )
+-    total_amount: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+-    sent_at: Mapped[date | None] = mapped_column(Date)
+-    due_date: Mapped[date | None] = mapped_column(Date)
+-    file_key: Mapped[str | None] = mapped_column(String(500))
+-
+-    payer: Mapped[Payer] = relationship()
+-    claims: Mapped[list["Claim"]] = relationship(back_populates="batch")
+-    allocations: Mapped[list["Allocation"]] = relationship(back_populates="batch")
+-
+-
+-class Claim(UUIDPk, TenantMixin, Timestamps, Base):
+-    """Dossier de prise en charge : un patient, une couverture, un payeur."""
+-
+-    __tablename__ = "claims"
+-    __table_args__ = (
+-        CheckConstraint("total_amount >= 0", name="total_positive"),
+-        CheckConstraint(
+-            "payer_amount >= 0 AND patient_amount >= 0", name="parts_positive"
+-        ),
+-        CheckConstraint(
+-            "payer_amount + patient_amount = total_amount", name="parts_sum_to_total"
+-        ),
+-        Index("ix_claims_clinic_status", "clinic_id", "status"),
+-    )
+-
+-    patient_id: Mapped[uuid.UUID] = fk("patients.id")
+-    coverage_id: Mapped[uuid.UUID] = fk("coverages.id")
+-    payer_id: Mapped[uuid.UUID] = fk("payers.id")
+-    convention_id: Mapped[uuid.UUID | None] = fk("conventions.id", nullable=True)
+-    batch_id: Mapped[uuid.UUID | None] = fk("batches.id", nullable=True, ondelete="SET NULL")
+-    # Acte partagé CMU + complémentaire : deux dossiers liés.
+-    parent_claim_id: Mapped[uuid.UUID | None] = fk("claims.id", nullable=True)
+-    created_by: Mapped[uuid.UUID | None] = fk("users.id", nullable=True, ondelete="SET NULL")
+-
+-    service_date: Mapped[date] = mapped_column(Date)
+-    authorization_number: Mapped[str | None] = mapped_column(String(80))
+-    status: Mapped[ClaimStatus] = mapped_column(
+-        str_enum(ClaimStatus, "claim_status"), default=ClaimStatus.DRAFT
+-    )
+-    # Montants figés au moment de la saisie (FCFA).
+-    total_amount: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+-    payer_amount: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+-    patient_amount: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+-    check_errors: Mapped[list[dict]] = mapped_column(JSONB, default=list, server_default="[]")
+-
+-    batch: Mapped[Batch | None] = relationship(back_populates="claims")
+-    lines: Mapped[list["ClaimLine"]] = relationship(
+-        back_populates="claim", cascade="all, delete-orphan"
+-    )
+-    documents: Mapped[list["Document"]] = relationship(back_populates="claim")
+-    disputes: Mapped[list["Dispute"]] = relationship(back_populates="claim")
+-
+-
+-class ClaimLine(UUIDPk, TenantMixin, Timestamps, Base):
+-    __tablename__ = "claim_lines"
+-    __table_args__ = (
+-        CheckConstraint("quantity > 0", name="quantity_positive"),
+-        CheckConstraint("unit_price >= 0", name="unit_price_positive"),
+-        CheckConstraint("amount = quantity * unit_price", name="amount_matches"),
+-        CheckConstraint(
+-            "payer_amount >= 0 AND payer_amount <= amount", name="payer_amount_range"
+-        ),
+-    )
+-
+-    claim_id: Mapped[uuid.UUID] = fk("claims.id", ondelete="CASCADE")
+-    act_code: Mapped[str | None] = mapped_column(String(30))  # nomenclature NGAMBCI
+-    label: Mapped[str] = mapped_column(String(255))
+-    quantity: Mapped[int] = mapped_column(Integer, default=1)
+-    unit_price: Mapped[int] = mapped_column(BigInteger)
+-    amount: Mapped[int] = mapped_column(BigInteger)
+-    payer_amount: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+-
+-    claim: Mapped[Claim] = relationship(back_populates="lines")
+-
+-
+-class Document(UUIDPk, TenantMixin, Timestamps, Base):
+-    """Pièce justificative. Le fichier est en stockage S3 ; on garde la clé."""
+-
+-    __tablename__ = "documents"
+-    __table_args__ = (
+-        CheckConstraint(
+-            "claim_id IS NOT NULL OR coverage_id IS NOT NULL", name="has_owner"
+-        ),
+-    )
+-
+-    claim_id: Mapped[uuid.UUID | None] = fk("claims.id", nullable=True, ondelete="CASCADE")
+-    coverage_id: Mapped[uuid.UUID | None] = fk(
+-        "coverages.id", nullable=True, ondelete="CASCADE"
+-    )
+-    uploaded_by: Mapped[uuid.UUID | None] = fk("users.id", nullable=True, ondelete="SET NULL")
+-    doc_type: Mapped[DocumentType] = mapped_column(str_enum(DocumentType, "document_type"))
+-    storage_key: Mapped[str] = mapped_column(String(500))
+-    mime_type: Mapped[str | None] = mapped_column(String(100))
+-    size_bytes: Mapped[int | None] = mapped_column(BigInteger)
+-
+-    claim: Mapped[Claim | None] = relationship(back_populates="documents")
+-
+-
+-# --------------------------------------------------------------------------
+-# Paiements, affectations, litiges, relances
+-# --------------------------------------------------------------------------
+-
+-
+-class Payment(UUIDPk, TenantMixin, Timestamps, Base):
+-    __tablename__ = "payments"
+-    __table_args__ = (CheckConstraint("amount > 0", name="amount_positive"),)
+-
+-    payer_id: Mapped[uuid.UUID] = fk("payers.id")
+-    received_at: Mapped[date] = mapped_column(Date)
+-    amount: Mapped[int] = mapped_column(BigInteger)
+-    method: Mapped[PaymentMethod] = mapped_column(str_enum(PaymentMethod, "payment_method"))
+-    reference: Mapped[str | None] = mapped_column(String(120))
+-    note: Mapped[str | None] = mapped_column(Text)
+-
+-    allocations: Mapped[list["Allocation"]] = relationship(
+-        back_populates="payment", cascade="all, delete-orphan"
+-    )
+-
+-
+-class Allocation(UUIDPk, TenantMixin, Timestamps, Base):
+-    """Part d'un paiement affectée à un bordereau (paiements partiels ou groupés)."""
+-
+-    __tablename__ = "allocations"
+-    __table_args__ = (CheckConstraint("amount > 0", name="amount_positive"),)
+-
+-    payment_id: Mapped[uuid.UUID] = fk("payments.id", ondelete="CASCADE")
+-    batch_id: Mapped[uuid.UUID] = fk("batches.id")
+-    amount: Mapped[int] = mapped_column(BigInteger)
+-
+-    payment: Mapped[Payment] = relationship(back_populates="allocations")
+-    batch: Mapped[Batch] = relationship(back_populates="allocations")
+-
+-
+-class Dispute(UUIDPk, TenantMixin, Timestamps, Base):
+-    """Écart sur un dossier : rejet, abattement, pièce manquante."""
+-
+-    __tablename__ = "disputes"
+-    __table_args__ = (CheckConstraint("amount >= 0", name="amount_positive"),)
+-
+-    claim_id: Mapped[uuid.UUID] = fk("claims.id", ondelete="CASCADE")
+-    dispute_type: Mapped[DisputeType] = mapped_column(str_enum(DisputeType, "dispute_type"))
+-    amount: Mapped[int] = mapped_column(BigInteger)
+-    reason: Mapped[str | None] = mapped_column(Text)
+-    status: Mapped[DisputeStatus] = mapped_column(
+-        str_enum(DisputeStatus, "dispute_status"), default=DisputeStatus.OPEN
+-    )
+-    resolved_at: Mapped[date | None] = mapped_column(Date)
+-
+-    claim: Mapped[Claim] = relationship(back_populates="disputes")
+-
+-
+-class Reminder(UUIDPk, TenantMixin, Timestamps, Base):
+-    __tablename__ = "reminders"
+-
+-    batch_id: Mapped[uuid.UUID] = fk("batches.id", ondelete="CASCADE")
+-    sent_by: Mapped[uuid.UUID | None] = fk("users.id", nullable=True, ondelete="SET NULL")
+-    sent_at: Mapped[date] = mapped_column(Date)
+-    channel: Mapped[ReminderChannel] = mapped_column(
+-        str_enum(ReminderChannel, "reminder_channel")
+-    )
+-    note: Mapped[str | None] = mapped_column(Text)
+-
+-
+-class AuditLog(UUIDPk, TenantMixin, Base):
+-    """Journal des actions (qui a fait quoi, quand)."""
+-
+-    __tablename__ = "audit_logs"
+-    __table_args__ = (Index("ix_audit_logs_entity", "entity", "entity_id"),)
+-
+-    user_id: Mapped[uuid.UUID | None] = fk("users.id", nullable=True, ondelete="SET NULL")
+-    entity: Mapped[str] = mapped_column(String(50))
+-    entity_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+-    action: Mapped[str] = mapped_column(String(30))
+-    changes: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+-    created_at: Mapped[datetime] = mapped_column(
+-        DateTime(timezone=True), server_default=func.now(), nullable=False
+-    )
+-
+-
+-# Tables isolées par Row-Level Security (toutes sauf `clinics`, traitée à part).
+-TENANT_TABLES = [
+-    "users",
+-    "payers",
+-    "conventions",
+-    "patients",
+-    "coverages",
+-    "batches",
+-    "claims",
+-    "claim_lines",
+-    "documents",
+-    "payments",
+-    "allocations",
+-    "disputes",
+-    "reminders",
+-    "audit_logs",
+-]
+diff --git a/apps/api/pyproject.toml b/apps/api/pyproject.toml
+deleted file mode 100644
+index 986d531..0000000
+--- a/apps/api/pyproject.toml
++++ /dev/null
+@@ -1,33 +0,0 @@
+-[project]
+-name = "tiers-payant-api"
+-version = "0.1.0"
+-description = "API de suivi du tiers payant pour les cliniques"
+-requires-python = ">=3.12"
+-dependencies = [
+-    "fastapi>=0.115",
+-    "uvicorn[standard]>=0.30",
+-    "sqlalchemy>=2.0",
+-    "alembic>=1.13",
+-    "psycopg[binary]>=3.2",
+-    "pydantic-settings>=2.4",
+-    "pyjwt>=2.9",
+-    "pwdlib[argon2]>=0.2",
+-    "email-validator>=2.2",
+-]
+-
+-[project.optional-dependencies]
+-dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.6"]
+-
+-[tool.pytest.ini_options]
+-testpaths = ["tests"]
+-
+-[tool.ruff]
+-line-length = 100
+-target-version = "py312"
+-
+-[build-system]
+-requires = ["setuptools>=68"]
+-build-backend = "setuptools.build_meta"
+-
+-[tool.setuptools.packages.find]
+-include = ["app*"]
+\ No newline at end of file
+diff --git a/apps/api/tests/__init__.py b/apps/api/tests/__init__.py
+deleted file mode 100644
+index e69de29..0000000
+diff --git a/backend/.dockerignore b/backend/.dockerignore
+new file mode 100644
+index 0000000..185f2bf
+--- /dev/null
++++ b/backend/.dockerignore
+@@ -0,0 +1,7 @@
++.env
++.venv/
++__pycache__/
++.pytest_cache/
++.ruff_cache/
++tests/
++docs/
+diff --git a/.env.example b/backend/.env.example
+similarity index 100%
+rename from .env.example
+rename to backend/.env.example
+diff --git a/apps/api/Dockerfile b/backend/Dockerfile
+similarity index 79%
+rename from apps/api/Dockerfile
+rename to backend/Dockerfile
+index 78b089c..b5c90f6 100644
+--- a/apps/api/Dockerfile
++++ b/backend/Dockerfile
+@@ -3,8 +3,9 @@ FROM python:3.12-slim
+ WORKDIR /app
+ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+ 
++COPY requirements.txt .
++RUN pip install --no-cache-dir -r requirements.txt
+ COPY . .
+-RUN pip install --no-cache-dir .
+ 
+ EXPOSE 8000
+ # Les migrations s'exécutent avec MIGRATIONS_DATABASE_URL, l'API avec DATABASE_URL.
+diff --git a/apps/api/alembic.ini b/backend/alembic.ini
+similarity index 100%
+rename from apps/api/alembic.ini
+rename to backend/alembic.ini
+diff --git a/apps/api/alembic/env.py b/backend/alembic/env.py
+similarity index 100%
+rename from apps/api/alembic/env.py
+rename to backend/alembic/env.py
+diff --git a/apps/api/alembic/script.py.mako b/backend/alembic/script.py.mako
+similarity index 100%
+rename from apps/api/alembic/script.py.mako
+rename to backend/alembic/script.py.mako
+diff --git a/apps/api/alembic/versions/0001_initial_schema.py b/backend/alembic/versions/0001_initial_schema.py
+similarity index 100%
+rename from apps/api/alembic/versions/0001_initial_schema.py
+rename to backend/alembic/versions/0001_initial_schema.py
+diff --git a/apps/api/alembic/versions/0002_row_level_security.py b/backend/alembic/versions/0002_row_level_security.py
+similarity index 100%
+rename from apps/api/alembic/versions/0002_row_level_security.py
+rename to backend/alembic/versions/0002_row_level_security.py
+diff --git a/apps/api/alembic/versions/0003_auth_lookup.py b/backend/alembic/versions/0003_auth_lookup.py
+similarity index 100%
+rename from apps/api/alembic/versions/0003_auth_lookup.py
+rename to backend/alembic/versions/0003_auth_lookup.py
+diff --git a/apps/api/app/__init__.py b/backend/app/__init__.py
+similarity index 100%
+rename from apps/api/app/__init__.py
+rename to backend/app/__init__.py
+diff --git a/apps/api/app/api/__init__.py b/backend/app/api/__init__.py
+similarity index 100%
+rename from apps/api/app/api/__init__.py
+rename to backend/app/api/__init__.py
+diff --git a/apps/api/app/api/auth.py b/backend/app/api/auth.py
+similarity index 88%
+rename from apps/api/app/api/auth.py
+rename to backend/app/api/auth.py
+index 9fce228..10d735a 100644
+--- a/apps/api/app/api/auth.py
++++ b/backend/app/api/auth.py
+@@ -1,33 +1,18 @@
+-import uuid
++"""Routes d'authentification : connexion, déconnexion, utilisateur courant."""
+ 
+ from fastapi import APIRouter, HTTPException, Response, status
+-from pydantic import BaseModel, EmailStr
+ from sqlalchemy import text
+ 
+ from app.api.deps import CurrentContext
+ from app.core.config import settings
++from app.core.database import SessionLocal
+ from app.core.security import TokenData, create_access_token, verify_password
+-from app.db.session import SessionLocal
+ from app.models import Clinic
+ from app.models.enums import UserRole
++from app.schemas.auth import LoginIn, MeOut
+ 
+ router = APIRouter(prefix="/auth", tags=["auth"])
+ 
+-
+-class LoginIn(BaseModel):
+-    email: EmailStr
+-    password: str
+-
+-
+-class MeOut(BaseModel):
+-    id: uuid.UUID
+-    full_name: str
+-    email: str
+-    role: UserRole
+-    clinic_id: uuid.UUID
+-    clinic_name: str
+-
+-
+ BAD_CREDENTIALS = HTTPException(
+     status_code=status.HTTP_401_UNAUTHORIZED, detail="Email ou mot de passe incorrect"
+ )
+diff --git a/apps/api/app/api/deps.py b/backend/app/api/deps.py
+similarity index 97%
+rename from apps/api/app/api/deps.py
+rename to backend/app/api/deps.py
+index b125258..00d3db9 100644
+--- a/apps/api/app/api/deps.py
++++ b/backend/app/api/deps.py
+@@ -8,8 +8,8 @@ from fastapi import Depends, HTTPException, Request, status
+ from sqlalchemy.orm import Session
+ 
+ from app.core.config import settings
++from app.core.database import clinic_session
+ from app.core.security import TokenData, decode_access_token
+-from app.db.session import clinic_session
+ from app.models import User
+ from app.models.enums import UserRole
+ 
+diff --git a/backend/app/api/router.py b/backend/app/api/router.py
+new file mode 100644
+index 0000000..31a5a4c
+--- /dev/null
++++ b/backend/app/api/router.py
+@@ -0,0 +1,14 @@
++"""Regroupe les routes de tous les modules.
++
++Pour ajouter un module : créer `app/api/<module>.py` avec un `router`,
++puis l'inclure ici.
++"""
++
++from fastapi import APIRouter
++
++from app.api import auth, system, users
++
++api_router = APIRouter()
++api_router.include_router(system.router)
++api_router.include_router(auth.router)
++api_router.include_router(users.router)
+diff --git a/backend/app/api/system.py b/backend/app/api/system.py
+new file mode 100644
+index 0000000..c78bab6
+--- /dev/null
++++ b/backend/app/api/system.py
+@@ -0,0 +1,10 @@
++"""Routes techniques (supervision)."""
++
++from fastapi import APIRouter
++
++router = APIRouter(tags=["system"])
++
++
++@router.get("/health")
++def health() -> dict[str, str]:
++    return {"status": "ok"}
+diff --git a/apps/api/app/api/users.py b/backend/app/api/users.py
+similarity index 64%
+rename from apps/api/app/api/users.py
+rename to backend/app/api/users.py
+index 062d941..fd31732 100644
+--- a/apps/api/app/api/users.py
++++ b/backend/app/api/users.py
+@@ -1,39 +1,18 @@
+ """Gestion des utilisateurs de la clinique (réservée au gérant)."""
+ 
+-import uuid
+-
+ from fastapi import APIRouter, HTTPException, status
+-from pydantic import BaseModel, EmailStr, Field
+ from sqlalchemy import select
+ from sqlalchemy.exc import IntegrityError
+ 
+ from app.api.deps import ManagerContext
+-from app.core.security import MIN_PASSWORD_LENGTH, hash_password
++from app.core.security import hash_password
+ from app.models import User
+ from app.models.enums import UserRole
++from app.schemas.user import UserIn, UserOut
+ 
+ router = APIRouter(prefix="/users", tags=["users"])
+ 
+ 
+-class UserOut(BaseModel):
+-    id: uuid.UUID
+-    full_name: str
+-    email: str
+-    phone: str | None
+-    role: UserRole
+-    is_active: bool
+-
+-    model_config = {"from_attributes": True}
+-
+-
+-class UserIn(BaseModel):
+-    full_name: str = Field(min_length=2, max_length=200)
+-    email: EmailStr
+-    phone: str | None = None
+-    role: UserRole
+-    password: str = Field(min_length=MIN_PASSWORD_LENGTH)
+-
+-
+ @router.get("", response_model=list[UserOut])
+ def list_users(ctx: ManagerContext) -> list[User]:
+     return list(ctx.db.scalars(select(User).order_by(User.full_name)))
+@@ -42,7 +21,9 @@ def list_users(ctx: ManagerContext) -> list[User]:
+ @router.post("", response_model=UserOut, status_code=status.HTTP_201_CREATED)
+ def create_user(body: UserIn, ctx: ManagerContext) -> User:
+     if body.role == UserRole.ADMIN and ctx.user.role != UserRole.ADMIN:
+-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Seul un administrateur peut créer un administrateur")
++        raise HTTPException(
++            status.HTTP_403_FORBIDDEN, "Seul un administrateur peut créer un administrateur"
++        )
+     user = User(
+         clinic_id=ctx.user.clinic_id,
+         full_name=body.full_name,
+diff --git a/apps/api/app/cli.py b/backend/app/cli.py
+similarity index 100%
+rename from apps/api/app/cli.py
+rename to backend/app/cli.py
+diff --git a/apps/api/app/core/__init__.py b/backend/app/core/__init__.py
+similarity index 100%
+rename from apps/api/app/core/__init__.py
+rename to backend/app/core/__init__.py
+diff --git a/apps/api/app/core/config.py b/backend/app/core/config.py
+similarity index 100%
+rename from apps/api/app/core/config.py
+rename to backend/app/core/config.py
+diff --git a/backend/app/core/cors.py b/backend/app/core/cors.py
+new file mode 100644
+index 0000000..edf1e25
+--- /dev/null
++++ b/backend/app/core/cors.py
+@@ -0,0 +1,20 @@
++"""Configuration CORS.
++
++L'interface passe par le proxy /api de Next.js (même domaine), donc le CORS
++ne sert qu'aux appels directs (ex. outils de test, autre client).
++"""
++
++from fastapi import FastAPI
++from fastapi.middleware.cors import CORSMiddleware
++
++from app.core.config import settings
++
++
++def setup_cors(app: FastAPI) -> None:
++    app.add_middleware(
++        CORSMiddleware,
++        allow_origins=settings.cors_origins,
++        allow_credentials=True,
++        allow_methods=["*"],
++        allow_headers=["*"],
++    )
+diff --git a/apps/api/app/db/session.py b/backend/app/core/database.py
+similarity index 100%
+rename from apps/api/app/db/session.py
+rename to backend/app/core/database.py
+diff --git a/apps/api/app/core/security.py b/backend/app/core/security.py
+similarity index 100%
+rename from apps/api/app/core/security.py
+rename to backend/app/core/security.py
+diff --git a/backend/app/integrations/__init__.py b/backend/app/integrations/__init__.py
+new file mode 100644
+index 0000000..7639bf9
+--- /dev/null
++++ b/backend/app/integrations/__init__.py
+@@ -0,0 +1,6 @@
++"""Intégrations avec des services externes (un fichier par service).
++
++Prévu : WhatsApp Cloud API (OTP, alertes), ASACI Santé Connect.
++Chaque intégration expose des fonctions simples et cache les détails HTTP,
++pour pouvoir la remplacer par une fausse implémentation dans les tests.
++"""
+diff --git a/backend/app/main.py b/backend/app/main.py
+new file mode 100644
+index 0000000..11055f4
+--- /dev/null
++++ b/backend/app/main.py
+@@ -0,0 +1,11 @@
++"""Point d'entrée de l'application FastAPI."""
++
++from fastapi import FastAPI
++
++from app.api.router import api_router
++from app.core.cors import setup_cors
++
++app = FastAPI(title="Tiers Payant API", version="0.1.0")
++
++setup_cors(app)
++app.include_router(api_router)
+diff --git a/backend/app/models/__init__.py b/backend/app/models/__init__.py
+new file mode 100644
+index 0000000..22ed662
+--- /dev/null
++++ b/backend/app/models/__init__.py
+@@ -0,0 +1,78 @@
++"""Modèles SQLAlchemy (schéma de la base).
++
++Importer depuis `app.models` : tous les modèles doivent être chargés pour que
++SQLAlchemy résolve les relations entre fichiers et qu'Alembic les voie.
++"""
++
++from .audit import AuditLog
++from .base import Base
++from .batch import Batch, Reminder
++from .claim import Claim, ClaimLine, Document
++from .clinic import Clinic
++from .dispute import Dispute
++from .enums import (
++    BatchSource,
++    BatchStatus,
++    ClaimStatus,
++    DisputeStatus,
++    DisputeType,
++    DocumentType,
++    PayerChannel,
++    PayerType,
++    PaymentMethod,
++    ReminderChannel,
++    UserRole,
++)
++from .patient import Coverage, Patient
++from .payer import Convention, Payer
++from .payment import Allocation, Payment
++from .user import User
++
++# Tables isolées par Row-Level Security (toutes sauf `clinics`, traitée à part).
++TENANT_TABLES = [
++    "users",
++    "payers",
++    "conventions",
++    "patients",
++    "coverages",
++    "batches",
++    "claims",
++    "claim_lines",
++    "documents",
++    "payments",
++    "allocations",
++    "disputes",
++    "reminders",
++    "audit_logs",
++]
++
++__all__ = [
++    "TENANT_TABLES",
++    "Allocation",
++    "AuditLog",
++    "Base",
++    "Batch",
++    "BatchSource",
++    "BatchStatus",
++    "Claim",
++    "ClaimLine",
++    "ClaimStatus",
++    "Clinic",
++    "Convention",
++    "Coverage",
++    "Dispute",
++    "DisputeStatus",
++    "DisputeType",
++    "Document",
++    "DocumentType",
++    "Patient",
++    "Payer",
++    "PayerChannel",
++    "PayerType",
++    "Payment",
++    "PaymentMethod",
++    "Reminder",
++    "ReminderChannel",
++    "User",
++    "UserRole",
++]
+diff --git a/backend/app/models/audit.py b/backend/app/models/audit.py
+new file mode 100644
+index 0000000..924810c
+--- /dev/null
++++ b/backend/app/models/audit.py
+@@ -0,0 +1,31 @@
++"""Journal des actions."""
++
++import uuid
++from datetime import datetime
++
++from sqlalchemy import (
++    DateTime,
++    Index,
++    String,
++    func,
++)
++from sqlalchemy.dialects.postgresql import JSONB, UUID
++from sqlalchemy.orm import Mapped, mapped_column
++
++from .base import Base, TenantMixin, UUIDPk, fk
++
++
++class AuditLog(UUIDPk, TenantMixin, Base):
++    """Journal des actions (qui a fait quoi, quand)."""
++
++    __tablename__ = "audit_logs"
++    __table_args__ = (Index("ix_audit_logs_entity", "entity", "entity_id"),)
++
++    user_id: Mapped[uuid.UUID | None] = fk("users.id", nullable=True, ondelete="SET NULL")
++    entity: Mapped[str] = mapped_column(String(50))
++    entity_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
++    action: Mapped[str] = mapped_column(String(30))
++    changes: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
++    created_at: Mapped[datetime] = mapped_column(
++        DateTime(timezone=True), server_default=func.now(), nullable=False
++    )
+diff --git a/apps/api/app/models/base.py b/backend/app/models/base.py
+similarity index 83%
+rename from apps/api/app/models/base.py
+rename to backend/app/models/base.py
+index 5b6a671..a26ca4c 100644
+--- a/apps/api/app/models/base.py
++++ b/backend/app/models/base.py
+@@ -42,9 +42,7 @@ def str_enum(enum_cls: type[StrEnum], name: str) -> Enum:
+ 
+ 
+ class UUIDPk:
+-    id: Mapped[uuid.UUID] = mapped_column(
+-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+-    )
++    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+ 
+ 
+ class Timestamps:
+@@ -68,3 +66,13 @@ class TenantMixin:
+         index=True,
+         nullable=False,
+     )
++
++
++def fk(target: str, *, nullable: bool = False, ondelete: str = "RESTRICT"):
++    """Clé étrangère UUID indexée."""
++    return mapped_column(
++        UUID(as_uuid=True),
++        ForeignKey(target, ondelete=ondelete),
++        index=True,
++        nullable=nullable,
++    )
+diff --git a/backend/app/models/batch.py b/backend/app/models/batch.py
+new file mode 100644
+index 0000000..0409237
+--- /dev/null
++++ b/backend/app/models/batch.py
+@@ -0,0 +1,66 @@
++"""Bordereaux et relances."""
++
++import uuid
++from datetime import date
++from typing import TYPE_CHECKING
++
++from sqlalchemy import (
++    BigInteger,
++    CheckConstraint,
++    Date,
++    String,
++    Text,
++    UniqueConstraint,
++)
++from sqlalchemy.orm import Mapped, mapped_column, relationship
++
++from .base import Base, TenantMixin, Timestamps, UUIDPk, fk, str_enum
++from .enums import (
++    BatchSource,
++    BatchStatus,
++    ReminderChannel,
++)
++
++if TYPE_CHECKING:
++    from .claim import Claim
++    from .payer import Payer
++    from .payment import Allocation
++
++
++class Batch(UUIDPk, TenantMixin, Timestamps, Base):
++    """Bordereau : regroupement mensuel des dossiers envoyés à un payeur."""
++
++    __tablename__ = "batches"
++    __table_args__ = (
++        UniqueConstraint("clinic_id", "reference", name="uq_batches_clinic_reference"),
++        CheckConstraint("total_amount >= 0", name="total_positive"),
++        CheckConstraint("period_month ~ '^[0-9]{4}-[0-9]{2}$'", name="period_format"),
++    )
++
++    payer_id: Mapped[uuid.UUID] = fk("payers.id")
++    reference: Mapped[str] = mapped_column(String(80))
++    period_month: Mapped[str] = mapped_column(String(7))  # "YYYY-MM"
++    status: Mapped[BatchStatus] = mapped_column(
++        str_enum(BatchStatus, "batch_status"), default=BatchStatus.DRAFT
++    )
++    source: Mapped[BatchSource] = mapped_column(
++        str_enum(BatchSource, "batch_source"), default=BatchSource.APP
++    )
++    total_amount: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
++    sent_at: Mapped[date | None] = mapped_column(Date)
++    due_date: Mapped[date | None] = mapped_column(Date)
++    file_key: Mapped[str | None] = mapped_column(String(500))
++
++    payer: Mapped["Payer"] = relationship()
++    claims: Mapped[list["Claim"]] = relationship(back_populates="batch")
++    allocations: Mapped[list["Allocation"]] = relationship(back_populates="batch")
++
++
++class Reminder(UUIDPk, TenantMixin, Timestamps, Base):
++    __tablename__ = "reminders"
++
++    batch_id: Mapped[uuid.UUID] = fk("batches.id", ondelete="CASCADE")
++    sent_by: Mapped[uuid.UUID | None] = fk("users.id", nullable=True, ondelete="SET NULL")
++    sent_at: Mapped[date] = mapped_column(Date)
++    channel: Mapped[ReminderChannel] = mapped_column(str_enum(ReminderChannel, "reminder_channel"))
++    note: Mapped[str | None] = mapped_column(Text)
+diff --git a/backend/app/models/claim.py b/backend/app/models/claim.py
+new file mode 100644
+index 0000000..0bb3d01
+--- /dev/null
++++ b/backend/app/models/claim.py
+@@ -0,0 +1,104 @@
++"""Dossiers de prise en charge, actes et pièces justificatives."""
++
++import uuid
++from datetime import date
++from typing import TYPE_CHECKING
++
++from sqlalchemy import (
++    BigInteger,
++    CheckConstraint,
++    Date,
++    Index,
++    Integer,
++    String,
++)
++from sqlalchemy.dialects.postgresql import JSONB
++from sqlalchemy.orm import Mapped, mapped_column, relationship
++
++from .base import Base, TenantMixin, Timestamps, UUIDPk, fk, str_enum
++from .enums import (
++    ClaimStatus,
++    DocumentType,
++)
++
++if TYPE_CHECKING:
++    from .batch import Batch
++    from .dispute import Dispute
++
++
++class Claim(UUIDPk, TenantMixin, Timestamps, Base):
++    """Dossier de prise en charge : un patient, une couverture, un payeur."""
++
++    __tablename__ = "claims"
++    __table_args__ = (
++        CheckConstraint("total_amount >= 0", name="total_positive"),
++        CheckConstraint("payer_amount >= 0 AND patient_amount >= 0", name="parts_positive"),
++        CheckConstraint("payer_amount + patient_amount = total_amount", name="parts_sum_to_total"),
++        Index("ix_claims_clinic_status", "clinic_id", "status"),
++    )
++
++    patient_id: Mapped[uuid.UUID] = fk("patients.id")
++    coverage_id: Mapped[uuid.UUID] = fk("coverages.id")
++    payer_id: Mapped[uuid.UUID] = fk("payers.id")
++    convention_id: Mapped[uuid.UUID | None] = fk("conventions.id", nullable=True)
++    batch_id: Mapped[uuid.UUID | None] = fk("batches.id", nullable=True, ondelete="SET NULL")
++    # Acte partagé CMU + complémentaire : deux dossiers liés.
++    parent_claim_id: Mapped[uuid.UUID | None] = fk("claims.id", nullable=True)
++    created_by: Mapped[uuid.UUID | None] = fk("users.id", nullable=True, ondelete="SET NULL")
++
++    service_date: Mapped[date] = mapped_column(Date)
++    authorization_number: Mapped[str | None] = mapped_column(String(80))
++    status: Mapped[ClaimStatus] = mapped_column(
++        str_enum(ClaimStatus, "claim_status"), default=ClaimStatus.DRAFT
++    )
++    # Montants figés au moment de la saisie (FCFA).
++    total_amount: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
++    payer_amount: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
++    patient_amount: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
++    check_errors: Mapped[list[dict]] = mapped_column(JSONB, default=list, server_default="[]")
++
++    batch: Mapped["Batch | None"] = relationship(back_populates="claims")
++    lines: Mapped[list["ClaimLine"]] = relationship(
++        back_populates="claim", cascade="all, delete-orphan"
++    )
++    documents: Mapped[list["Document"]] = relationship(back_populates="claim")
++    disputes: Mapped[list["Dispute"]] = relationship(back_populates="claim")
++
++
++class ClaimLine(UUIDPk, TenantMixin, Timestamps, Base):
++    __tablename__ = "claim_lines"
++    __table_args__ = (
++        CheckConstraint("quantity > 0", name="quantity_positive"),
++        CheckConstraint("unit_price >= 0", name="unit_price_positive"),
++        CheckConstraint("amount = quantity * unit_price", name="amount_matches"),
++        CheckConstraint("payer_amount >= 0 AND payer_amount <= amount", name="payer_amount_range"),
++    )
++
++    claim_id: Mapped[uuid.UUID] = fk("claims.id", ondelete="CASCADE")
++    act_code: Mapped[str | None] = mapped_column(String(30))  # nomenclature NGAMBCI
++    label: Mapped[str] = mapped_column(String(255))
++    quantity: Mapped[int] = mapped_column(Integer, default=1)
++    unit_price: Mapped[int] = mapped_column(BigInteger)
++    amount: Mapped[int] = mapped_column(BigInteger)
++    payer_amount: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
++
++    claim: Mapped["Claim"] = relationship(back_populates="lines")
++
++
++class Document(UUIDPk, TenantMixin, Timestamps, Base):
++    """Pièce justificative. Le fichier est en stockage S3 ; on garde la clé."""
++
++    __tablename__ = "documents"
++    __table_args__ = (
++        CheckConstraint("claim_id IS NOT NULL OR coverage_id IS NOT NULL", name="has_owner"),
++    )
++
++    claim_id: Mapped[uuid.UUID | None] = fk("claims.id", nullable=True, ondelete="CASCADE")
++    coverage_id: Mapped[uuid.UUID | None] = fk("coverages.id", nullable=True, ondelete="CASCADE")
++    uploaded_by: Mapped[uuid.UUID | None] = fk("users.id", nullable=True, ondelete="SET NULL")
++    doc_type: Mapped[DocumentType] = mapped_column(str_enum(DocumentType, "document_type"))
++    storage_key: Mapped[str] = mapped_column(String(500))
++    mime_type: Mapped[str | None] = mapped_column(String(100))
++    size_bytes: Mapped[int | None] = mapped_column(BigInteger)
++
++    claim: Mapped["Claim | None"] = relationship(back_populates="documents")
+diff --git a/backend/app/models/clinic.py b/backend/app/models/clinic.py
+new file mode 100644
+index 0000000..db1019f
+--- /dev/null
++++ b/backend/app/models/clinic.py
+@@ -0,0 +1,17 @@
++"""Clinique."""
++
++from sqlalchemy import (
++    String,
++)
++from sqlalchemy.orm import Mapped, mapped_column
++
++from .base import Base, Timestamps, UUIDPk
++
++
++class Clinic(UUIDPk, Timestamps, Base):
++    __tablename__ = "clinics"
++
++    name: Mapped[str] = mapped_column(String(200))
++    commune: Mapped[str | None] = mapped_column(String(100))
++    phone: Mapped[str | None] = mapped_column(String(30))
++    plan: Mapped[str] = mapped_column(String(30), default="pilot", server_default="pilot")
+diff --git a/backend/app/models/dispute.py b/backend/app/models/dispute.py
+new file mode 100644
+index 0000000..2fcad72
+--- /dev/null
++++ b/backend/app/models/dispute.py
+@@ -0,0 +1,40 @@
++"""Litiges : rejets, abattements, pièces manquantes."""
++
++import uuid
++from datetime import date
++from typing import TYPE_CHECKING
++
++from sqlalchemy import (
++    BigInteger,
++    CheckConstraint,
++    Date,
++    Text,
++)
++from sqlalchemy.orm import Mapped, mapped_column, relationship
++
++from .base import Base, TenantMixin, Timestamps, UUIDPk, fk, str_enum
++from .enums import (
++    DisputeStatus,
++    DisputeType,
++)
++
++if TYPE_CHECKING:
++    from .claim import Claim
++
++
++class Dispute(UUIDPk, TenantMixin, Timestamps, Base):
++    """Écart sur un dossier : rejet, abattement, pièce manquante."""
++
++    __tablename__ = "disputes"
++    __table_args__ = (CheckConstraint("amount >= 0", name="amount_positive"),)
++
++    claim_id: Mapped[uuid.UUID] = fk("claims.id", ondelete="CASCADE")
++    dispute_type: Mapped[DisputeType] = mapped_column(str_enum(DisputeType, "dispute_type"))
++    amount: Mapped[int] = mapped_column(BigInteger)
++    reason: Mapped[str | None] = mapped_column(Text)
++    status: Mapped[DisputeStatus] = mapped_column(
++        str_enum(DisputeStatus, "dispute_status"), default=DisputeStatus.OPEN
++    )
++    resolved_at: Mapped[date | None] = mapped_column(Date)
++
++    claim: Mapped["Claim"] = relationship(back_populates="disputes")
+diff --git a/apps/api/app/models/enums.py b/backend/app/models/enums.py
+similarity index 100%
+rename from apps/api/app/models/enums.py
+rename to backend/app/models/enums.py
+diff --git a/backend/app/models/patient.py b/backend/app/models/patient.py
+new file mode 100644
+index 0000000..957f20c
+--- /dev/null
++++ b/backend/app/models/patient.py
+@@ -0,0 +1,45 @@
++"""Patients et couvertures."""
++
++import uuid
++from datetime import date
++from typing import TYPE_CHECKING
++
++from sqlalchemy import (
++    Boolean,
++    Date,
++    Index,
++    String,
++)
++from sqlalchemy.orm import Mapped, mapped_column, relationship
++
++from .base import Base, TenantMixin, Timestamps, UUIDPk, fk
++
++if TYPE_CHECKING:
++    from .payer import Payer
++
++
++class Patient(UUIDPk, TenantMixin, Timestamps, Base):
++    __tablename__ = "patients"
++    __table_args__ = (Index("ix_patients_clinic_cmu", "clinic_id", "cmu_number"),)
++
++    full_name: Mapped[str] = mapped_column(String(200))
++    cmu_number: Mapped[str | None] = mapped_column(String(50))
++    phone: Mapped[str | None] = mapped_column(String(30))
++    birth_date: Mapped[date | None] = mapped_column(Date)
++
++    coverages: Mapped[list["Coverage"]] = relationship(back_populates="patient")
++
++
++class Coverage(UUIDPk, TenantMixin, Timestamps, Base):
++    """Une couverture = un patient chez un payeur (CMU, assurance, mutuelle...)."""
++
++    __tablename__ = "coverages"
++
++    patient_id: Mapped[uuid.UUID] = fk("patients.id", ondelete="CASCADE")
++    payer_id: Mapped[uuid.UUID] = fk("payers.id")
++    member_number: Mapped[str] = mapped_column(String(80))
++    valid_until: Mapped[date | None] = mapped_column(Date)
++    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
++
++    patient: Mapped["Patient"] = relationship(back_populates="coverages")
++    payer: Mapped["Payer"] = relationship()
+diff --git a/backend/app/models/payer.py b/backend/app/models/payer.py
+new file mode 100644
+index 0000000..c39fadd
+--- /dev/null
++++ b/backend/app/models/payer.py
+@@ -0,0 +1,63 @@
++"""Payeurs (assureurs, gestionnaires, mutuelles, CMU) et conventions."""
++
++import uuid
++from datetime import date
++
++from sqlalchemy import (
++    BigInteger,
++    Boolean,
++    CheckConstraint,
++    Date,
++    Integer,
++    String,
++    UniqueConstraint,
++)
++from sqlalchemy.dialects.postgresql import JSONB
++from sqlalchemy.orm import Mapped, mapped_column, relationship
++
++from .base import Base, TenantMixin, Timestamps, UUIDPk, fk, str_enum
++from .enums import (
++    PayerChannel,
++    PayerType,
++)
++
++
++class Payer(UUIDPk, TenantMixin, Timestamps, Base):
++    __tablename__ = "payers"
++    __table_args__ = (UniqueConstraint("clinic_id", "name", name="uq_payers_clinic_name"),)
++
++    name: Mapped[str] = mapped_column(String(200))
++    payer_type: Mapped[PayerType] = mapped_column(str_enum(PayerType, "payer_type"))
++    channel: Mapped[PayerChannel] = mapped_column(str_enum(PayerChannel, "payer_channel"))
++    contact_email: Mapped[str | None] = mapped_column(String(254))
++    contact_phone: Mapped[str | None] = mapped_column(String(30))
++    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
++
++    conventions: Mapped[list["Convention"]] = relationship(back_populates="payer")
++
++
++class Convention(UUIDPk, TenantMixin, Timestamps, Base):
++    """Règles d'un payeur pour la clinique, versionnées par dates de validité."""
++
++    __tablename__ = "conventions"
++    __table_args__ = (
++        CheckConstraint("coverage_rate BETWEEN 0 AND 100", name="coverage_rate_range"),
++        CheckConstraint("payment_delay_days >= 0", name="payment_delay_positive"),
++        CheckConstraint(
++            "ceiling_per_claim IS NULL OR ceiling_per_claim > 0", name="ceiling_positive"
++        ),
++        CheckConstraint("valid_to IS NULL OR valid_to >= valid_from", name="valid_period"),
++    )
++
++    payer_id: Mapped[uuid.UUID] = fk("payers.id", ondelete="CASCADE")
++    coverage_rate: Mapped[int] = mapped_column(Integer)  # en %, ex. 80
++    ceiling_per_claim: Mapped[int | None] = mapped_column(BigInteger)  # FCFA
++    payment_delay_days: Mapped[int] = mapped_column(Integer, default=60, server_default="60")
++    required_documents: Mapped[list[str]] = mapped_column(
++        JSONB, default=list, server_default="[]"
++    )  # liste de DocumentType
++    batch_format: Mapped[str | None] = mapped_column(String(50))
++    valid_from: Mapped[date] = mapped_column(Date)
++    valid_to: Mapped[date | None] = mapped_column(Date)
++
++    payer: Mapped["Payer"] = relationship(back_populates="conventions")
+diff --git a/backend/app/models/payment.py b/backend/app/models/payment.py
+new file mode 100644
+index 0000000..b3b5e46
+--- /dev/null
++++ b/backend/app/models/payment.py
+@@ -0,0 +1,52 @@
++"""Paiements reçus et affectations aux bordereaux."""
++
++import uuid
++from datetime import date
++from typing import TYPE_CHECKING
++
++from sqlalchemy import (
++    BigInteger,
++    CheckConstraint,
++    Date,
++    String,
++    Text,
++)
++from sqlalchemy.orm import Mapped, mapped_column, relationship
++
++from .base import Base, TenantMixin, Timestamps, UUIDPk, fk, str_enum
++from .enums import (
++    PaymentMethod,
++)
++
++if TYPE_CHECKING:
++    from .batch import Batch
++
++
++class Payment(UUIDPk, TenantMixin, Timestamps, Base):
++    __tablename__ = "payments"
++    __table_args__ = (CheckConstraint("amount > 0", name="amount_positive"),)
++
++    payer_id: Mapped[uuid.UUID] = fk("payers.id")
++    received_at: Mapped[date] = mapped_column(Date)
++    amount: Mapped[int] = mapped_column(BigInteger)
++    method: Mapped[PaymentMethod] = mapped_column(str_enum(PaymentMethod, "payment_method"))
++    reference: Mapped[str | None] = mapped_column(String(120))
++    note: Mapped[str | None] = mapped_column(Text)
++
++    allocations: Mapped[list["Allocation"]] = relationship(
++        back_populates="payment", cascade="all, delete-orphan"
++    )
++
++
++class Allocation(UUIDPk, TenantMixin, Timestamps, Base):
++    """Part d'un paiement affectée à un bordereau (paiements partiels ou groupés)."""
++
++    __tablename__ = "allocations"
++    __table_args__ = (CheckConstraint("amount > 0", name="amount_positive"),)
++
++    payment_id: Mapped[uuid.UUID] = fk("payments.id", ondelete="CASCADE")
++    batch_id: Mapped[uuid.UUID] = fk("batches.id")
++    amount: Mapped[int] = mapped_column(BigInteger)
++
++    payment: Mapped["Payment"] = relationship(back_populates="allocations")
++    batch: Mapped["Batch"] = relationship(back_populates="allocations")
+diff --git a/backend/app/models/user.py b/backend/app/models/user.py
+new file mode 100644
+index 0000000..8563181
+--- /dev/null
++++ b/backend/app/models/user.py
+@@ -0,0 +1,22 @@
++"""Utilisateurs de la clinique."""
++
++from sqlalchemy import Boolean, Index, String, func
++from sqlalchemy.orm import Mapped, mapped_column
++
++from .base import Base, TenantMixin, Timestamps, UUIDPk, str_enum
++from .enums import UserRole
++
++
++class User(UUIDPk, TenantMixin, Timestamps, Base):
++    __tablename__ = "users"
++    __table_args__ = (
++        # Emails uniques sans tenir compte de la casse (créé par la migration 0003).
++        Index("uq_users_email_lower", func.lower("email"), unique=True),
++    )
++
++    full_name: Mapped[str] = mapped_column(String(200))
++    email: Mapped[str] = mapped_column(String(254), unique=True)
++    phone: Mapped[str | None] = mapped_column(String(30))
++    password_hash: Mapped[str] = mapped_column(String(255))
++    role: Mapped[UserRole] = mapped_column(str_enum(UserRole, "user_role"))
++    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+diff --git a/backend/app/schemas/__init__.py b/backend/app/schemas/__init__.py
+new file mode 100644
+index 0000000..324212a
+--- /dev/null
++++ b/backend/app/schemas/__init__.py
+@@ -0,0 +1,5 @@
++"""Schémas Pydantic : validation des entrées et forme des réponses de l'API.
++
++Un fichier par module (auth.py, user.py, payer.py…). Convention de nommage :
++`XxxIn` pour ce que l'API reçoit, `XxxOut` pour ce qu'elle renvoie.
++"""
+diff --git a/backend/app/schemas/auth.py b/backend/app/schemas/auth.py
+new file mode 100644
+index 0000000..d3fcbf5
+--- /dev/null
++++ b/backend/app/schemas/auth.py
+@@ -0,0 +1,21 @@
++"""Schémas Pydantic de l'authentification."""
++
++import uuid
++
++from pydantic import BaseModel, EmailStr
++
++from app.models.enums import UserRole
++
++
++class LoginIn(BaseModel):
++    email: EmailStr
++    password: str
++
++
++class MeOut(BaseModel):
++    id: uuid.UUID
++    full_name: str
++    email: str
++    role: UserRole
++    clinic_id: uuid.UUID
++    clinic_name: str
+diff --git a/backend/app/schemas/user.py b/backend/app/schemas/user.py
+new file mode 100644
+index 0000000..083c309
+--- /dev/null
++++ b/backend/app/schemas/user.py
+@@ -0,0 +1,27 @@
++"""Schémas Pydantic des utilisateurs."""
++
++import uuid
++
++from pydantic import BaseModel, ConfigDict, EmailStr, Field
++
++from app.core.security import MIN_PASSWORD_LENGTH
++from app.models.enums import UserRole
++
++
++class UserOut(BaseModel):
++    model_config = ConfigDict(from_attributes=True)
++
++    id: uuid.UUID
++    full_name: str
++    email: str
++    phone: str | None
++    role: UserRole
++    is_active: bool
++
++
++class UserIn(BaseModel):
++    full_name: str = Field(min_length=2, max_length=200)
++    email: EmailStr
++    phone: str | None = None
++    role: UserRole
++    password: str = Field(min_length=MIN_PASSWORD_LENGTH)
+diff --git a/backend/app/services/__init__.py b/backend/app/services/__init__.py
+new file mode 100644
+index 0000000..eb42e29
+--- /dev/null
++++ b/backend/app/services/__init__.py
+@@ -0,0 +1,8 @@
++"""Règles métier pures, sans base de données ni HTTP.
++
++claims.py       calcul part payeur / part patient, contrôles avant envoi
++receivables.py  reste dû et ancienneté des créances
++
++Les routes (app/api) appellent ces fonctions puis enregistrent le résultat.
++Tout ce qui touche à l'argent vit ici et est couvert par des tests.
++"""
+diff --git a/apps/api/app/domain/claims.py b/backend/app/services/claims.py
+similarity index 100%
+rename from apps/api/app/domain/claims.py
+rename to backend/app/services/claims.py
+diff --git a/apps/api/app/domain/receivables.py b/backend/app/services/receivables.py
+similarity index 100%
+rename from apps/api/app/domain/receivables.py
+rename to backend/app/services/receivables.py
+diff --git a/backend/app/utils/__init__.py b/backend/app/utils/__init__.py
+new file mode 100644
+index 0000000..cd3119d
+--- /dev/null
++++ b/backend/app/utils/__init__.py
+@@ -0,0 +1,5 @@
++"""Fonctions utilitaires (un fichier par sujet).
++
++Prévu : envoi d'emails, stockage S3 des pièces justificatives, paiements
++CinetPay (abonnements), génération de PDF et d'Excel.
++"""
+diff --git a/backend/docs/onboarding.md b/backend/docs/onboarding.md
+new file mode 100644
+index 0000000..66e7a80
+--- /dev/null
++++ b/backend/docs/onboarding.md
+@@ -0,0 +1,112 @@
++# Onboarding développeur — backend
++
++Ce guide permet de lancer le backend et de comprendre son organisation.
++
++## 1. Lancer le projet
++
++### Avec Docker (le plus simple)
++
++Prérequis : Docker Desktop démarré. Depuis la racine du dépôt :
++
++```bash
++cp backend/.env.example backend/.env    # Windows : copy backend\.env.example backend\.env
++docker compose up --build
++```
++
++Ordre de démarrage :
++
++1. `db` : PostgreSQL 16. À la toute première création, `infra/postgres/init.sql`
++   crée le rôle `tp_app`.
++2. `api` : applique les migrations (`alembic upgrade head`) puis démarre FastAPI.
++3. `web` : démarre Next.js.
++
++Vérifications :
++
++- http://localhost:8000/health renvoie `{"status":"ok"}`
++- http://localhost:8000/docs affiche la documentation de l'API
++- http://localhost:3000 affiche la page de connexion
++
++> `init.sql` ne s'exécute qu'à la première création de la base. Pour repartir de
++> zéro : `docker compose down -v` (efface les données).
++
++### En développement (rechargement automatique)
++
++```bash
++docker compose up db -d                 # seulement PostgreSQL
++
++cd backend
++python -m venv .venv
++source .venv/bin/activate               # Windows : .venv\Scripts\activate
++pip install -r requirements-dev.txt
++alembic upgrade head
++uvicorn app.main:app --reload
++```
++
++Sans fichier `.env`, les valeurs par défaut de `app/core/config.py` pointent
++vers `localhost`, ce qui suffit en local.
++
++### Créer une clinique pour se connecter
++
++```bash
++python -m app.cli create-clinic --name "Clinique Démo" \
++  --manager-name "Awa Koné" --email gerant@exemple.ci
++# Avec Docker : docker compose exec api python -m app.cli create-clinic ...
++```
++
++## 2. Organisation du code
++
++| Dossier | Contenu | Règle |
++|---|---|---|
++| `app/api/` | Routes HTTP, un fichier par module, regroupées dans `router.py` | Pas de calcul métier ici : appeler `services/` |
++| `app/api/deps.py` | Utilisateur connecté, session isolée, rôles | Toute route protégée utilise `CurrentContext` ou `ManagerContext` |
++| `app/core/` | Configuration, base de données, sécurité (JWT, mots de passe), CORS | Rien de spécifique à un module métier |
++| `app/models/` | Modèles SQLAlchemy, un fichier par domaine | Toute table métier hérite de `TenantMixin` |
++| `app/schemas/` | Schémas Pydantic, un fichier par module | `XxxIn` en entrée, `XxxOut` en sortie |
++| `app/services/` | Règles métier pures (calculs, contrôles, créances) | Testées, sans base de données ni HTTP |
++| `app/integrations/` | Services externes (WhatsApp, Santé Connect…) | Un fichier par service, remplaçable dans les tests |
++| `app/utils/` | Utilitaires (email, S3, CinetPay, PDF…) | Fonctions génériques réutilisables |
++| `alembic/versions/` | Migrations | Toujours relire une migration générée |
++| `tests/` | Tests unitaires et d'intégration | Lancer `pytest` avant chaque push |
++
++## 3. Trois mécanismes à connaître
++
++**Deux connexions à la base.** `MIGRATIONS_DATABASE_URL` (propriétaire des tables)
++sert uniquement aux migrations et au CLI. `DATABASE_URL` (rôle `tp_app`, non
++superutilisateur) sert à l'API et reste toujours soumis à l'isolation.
++
++**Isolation entre cliniques.** `clinic_session(clinic_id)` (`app/core/database.py`)
++indique à PostgreSQL la clinique courante ; les politiques RLS (migration 0002)
++filtrent alors toutes les requêtes. Sans clinique, aucune ligne n'est visible.
++
++**Montants en entiers.** Les FCFA n'ont pas de centimes : tous les montants
++sont des `int`, jamais des `float`.
++
++## 4. Ajouter un module (exemple : payeurs)
++
++1. Modèle : `app/models/payer.py` (existe déjà), exporté dans `app/models/__init__.py`.
++2. Schémas : `app/schemas/payer.py` avec `PayerIn` et `PayerOut`.
++3. Règles métier éventuelles : `app/services/…` + tests.
++4. Routes : `app/api/payers.py` avec un `router`, puis l'ajouter dans `app/api/router.py`.
++5. Tests : `tests/test_payers.py` (droits, isolation entre cliniques, cas d'erreur).
++
++## 5. Modifier une table
++
++```bash
++# 1. Modifier le modèle dans app/models/
++alembic revision --autogenerate -m "description courte"
++# 2. Relire le fichier généré dans alembic/versions/
++alembic upgrade head
++```
++
++Pour une **nouvelle table métier** : hériter de `TenantMixin` et ajouter sa
++politique d'isolation dans la migration (voir `0002_row_level_security.py`).
++
++## 6. Tests
++
++```bash
++pytest            # tout
++pytest -k auth    # seulement les tests dont le nom contient "auth"
++```
++
++Les tests d'isolation et d'authentification ont besoin de la base lancée et
++migrée ; sinon ils sont ignorés au lieu d'échouer.
+diff --git a/backend/pytest.ini b/backend/pytest.ini
+new file mode 100644
+index 0000000..4584de7
+--- /dev/null
++++ b/backend/pytest.ini
+@@ -0,0 +1,3 @@
++[pytest]
++testpaths = tests
++pythonpath = .
+diff --git a/backend/requirements-dev.txt b/backend/requirements-dev.txt
+new file mode 100644
+index 0000000..d54ac21
+--- /dev/null
++++ b/backend/requirements-dev.txt
+@@ -0,0 +1,5 @@
++# Dépendances de développement et de test
++-r requirements.txt
++pytest>=8
++httpx>=0.27
++ruff>=0.6
+diff --git a/backend/requirements.txt b/backend/requirements.txt
+new file mode 100644
+index 0000000..d25bf1d
+--- /dev/null
++++ b/backend/requirements.txt
+@@ -0,0 +1,10 @@
++# Dépendances de l'API (production)
++fastapi>=0.115
++uvicorn[standard]>=0.30
++sqlalchemy>=2.0
++alembic>=1.13
++psycopg[binary]>=3.2
++pydantic-settings>=2.4
++pyjwt>=2.9
++pwdlib[argon2]>=0.2
++email-validator>=2.2
+diff --git a/backend/ruff.toml b/backend/ruff.toml
+new file mode 100644
+index 0000000..993caae
+--- /dev/null
++++ b/backend/ruff.toml
+@@ -0,0 +1,2 @@
++line-length = 100
++target-version = "py312"
+diff --git a/apps/api/app/db/__init__.py b/backend/tests/__init__.py
+similarity index 100%
+rename from apps/api/app/db/__init__.py
+rename to backend/tests/__init__.py
+diff --git a/apps/api/tests/test_auth.py b/backend/tests/test_auth.py
+similarity index 100%
+rename from apps/api/tests/test_auth.py
+rename to backend/tests/test_auth.py
+diff --git a/apps/api/tests/test_claims.py b/backend/tests/test_claims.py
+similarity index 95%
+rename from apps/api/tests/test_claims.py
+rename to backend/tests/test_claims.py
+index 64e92a8..ee64642 100644
+--- a/apps/api/tests/test_claims.py
++++ b/backend/tests/test_claims.py
+@@ -2,7 +2,7 @@ from datetime import date
+ 
+ import pytest
+ 
+-from app.domain.claims import ConventionRules, LineInput, check_claim, compute_split
++from app.services.claims import ConventionRules, LineInput, check_claim, compute_split
+ 
+ 
+ def test_split_simple():
+diff --git a/apps/api/tests/test_health.py b/backend/tests/test_health.py
+similarity index 100%
+rename from apps/api/tests/test_health.py
+rename to backend/tests/test_health.py
+diff --git a/apps/api/tests/test_receivables.py b/backend/tests/test_receivables.py
+similarity index 91%
+rename from apps/api/tests/test_receivables.py
+rename to backend/tests/test_receivables.py
+index 3ae698f..2ba7918 100644
+--- a/apps/api/tests/test_receivables.py
++++ b/backend/tests/test_receivables.py
+@@ -1,6 +1,6 @@
+ from datetime import date
+ 
+-from app.domain.receivables import AgingBucket, aging_bucket, is_overdue, remaining_due
++from app.services.receivables import AgingBucket, aging_bucket, is_overdue, remaining_due
+ 
+ TODAY = date(2027, 3, 1)
+ 
+diff --git a/apps/api/tests/test_rls.py b/backend/tests/test_rls.py
+similarity index 98%
+rename from apps/api/tests/test_rls.py
+rename to backend/tests/test_rls.py
+index a76f8ef..4e456ad 100644
+--- a/apps/api/tests/test_rls.py
++++ b/backend/tests/test_rls.py
+@@ -13,7 +13,7 @@ from sqlalchemy.exc import DBAPIError, OperationalError
+ from sqlalchemy.orm import Session
+ 
+ from app.core.config import settings
+-from app.db.session import clinic_session
++from app.core.database import clinic_session
+ from app.models import Claim, Clinic, Coverage, Patient, Payer, PayerChannel, PayerType
+ 
+ 
+diff --git a/docker-compose.yml b/docker-compose.yml
+index a14c4a3..adec804 100644
+--- a/docker-compose.yml
++++ b/docker-compose.yml
+@@ -16,8 +16,8 @@ services:
+       retries: 10
+ 
+   api:
+-    build: ./apps/api
+-    env_file: .env
++    build: ./backend
++    env_file: ./backend/.env
+     environment:
+       DATABASE_URL: postgresql+psycopg://tp_app:tp_app@db:5432/tierspayant
+       MIGRATIONS_DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/tierspayant
+-- 
+2.43.0
+
+
+From fe1d497cdf4032f59fad59e5c494032dfdbe0dec Mon Sep 17 00:00:00 2001
+From: Ismael267 <77760562+Ismael267@users.noreply.github.com>
+Date: Fri, 11 Dec 2026 11:10:47 +0000
+Subject: [PATCH 2/2] Add payers and conventions module
+
+API:
+- GET/POST /payers, GET/PATCH /payers/{id}, POST /payers/{id}/conventions
+- Read for every role, write for manager and billing (BillingContext)
+- Conventions are versioned: a new one closes the previous one the day
+  before it starts; the past cannot be rewritten (services/conventions.py)
+- 21 new tests (versioning rules, roles, cross-clinic isolation, validation)
+
+Web:
+- Authenticated layout with navigation
+- Payers list, creation form with optional initial convention,
+  payer page with current terms, history, new convention, deactivation
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QQ9SGVsSf4Kjhjtn3YCoZp
+---
+ README.md                                     |   2 +-
+ apps/web/src/app/(app)/layout.tsx             |  33 ++++
+ apps/web/src/app/(app)/page.tsx               |  18 ++
+ apps/web/src/app/(app)/payeurs/[id]/page.tsx  | 126 ++++++++++++
+ .../app/(app)/payeurs/[id]/payer-actions.tsx  | 113 +++++++++++
+ .../src/app/(app)/payeurs/nouveau/page.tsx    |  18 ++
+ .../app/(app)/payeurs/nouveau/payer-form.tsx  | 133 +++++++++++++
+ apps/web/src/app/(app)/payeurs/page.tsx       |  83 ++++++++
+ apps/web/src/app/globals.css                  |  61 ++++++
+ apps/web/src/app/layout.tsx                   |   4 +-
+ apps/web/src/app/page.tsx                     |  32 ---
+ apps/web/src/components/convention-fields.tsx | 122 ++++++++++++
+ .../src/{app => components}/logout-button.tsx |   5 +-
+ apps/web/src/lib/api.ts                       |   5 +
+ apps/web/src/lib/format.ts                    |  31 +++
+ apps/web/src/lib/labels.ts                    |  30 +++
+ apps/web/src/lib/types.ts                     |  30 +++
+ backend/app/api/deps.py                       |   4 +
+ backend/app/api/payers.py                     | 136 +++++++++++++
+ backend/app/api/router.py                     |   3 +-
+ backend/app/schemas/payer.py                  |  81 ++++++++
+ backend/app/services/conventions.py           |  65 ++++++
+ backend/tests/test_conventions.py             |  72 +++++++
+ backend/tests/test_payers.py                  | 186 ++++++++++++++++++
+ 24 files changed, 1354 insertions(+), 39 deletions(-)
+ create mode 100644 apps/web/src/app/(app)/layout.tsx
+ create mode 100644 apps/web/src/app/(app)/page.tsx
+ create mode 100644 apps/web/src/app/(app)/payeurs/[id]/page.tsx
+ create mode 100644 apps/web/src/app/(app)/payeurs/[id]/payer-actions.tsx
+ create mode 100644 apps/web/src/app/(app)/payeurs/nouveau/page.tsx
+ create mode 100644 apps/web/src/app/(app)/payeurs/nouveau/payer-form.tsx
+ create mode 100644 apps/web/src/app/(app)/payeurs/page.tsx
+ create mode 100644 apps/web/src/app/globals.css
+ delete mode 100644 apps/web/src/app/page.tsx
+ create mode 100644 apps/web/src/components/convention-fields.tsx
+ rename apps/web/src/{app => components}/logout-button.tsx (66%)
+ create mode 100644 apps/web/src/lib/format.ts
+ create mode 100644 apps/web/src/lib/labels.ts
+ create mode 100644 apps/web/src/lib/types.ts
+ create mode 100644 backend/app/api/payers.py
+ create mode 100644 backend/app/schemas/payer.py
+ create mode 100644 backend/app/services/conventions.py
+ create mode 100644 backend/tests/test_conventions.py
+ create mode 100644 backend/tests/test_payers.py
+
+diff --git a/README.md b/README.md
+index dee7481..67406c8 100644
+--- a/README.md
++++ b/README.md
+@@ -129,7 +129,7 @@ npm run dev
+ ## Prochaines étapes
+ 
+ 1. ~~Authentification (JWT en cookie httpOnly) et rôles~~ ✅
+-2. CRUD payeurs et conventions
++2. ~~Payeurs et conventions (versionnées)~~ ✅
+ 3. Saisie des dossiers avec `compute_split` et `check_claim`
+ 4. Génération des bordereaux (PDF avec WeasyPrint, Excel)
+ 5. Import Excel des impayés existants
+diff --git a/apps/web/src/app/(app)/layout.tsx b/apps/web/src/app/(app)/layout.tsx
+new file mode 100644
+index 0000000..1cd4610
+--- /dev/null
++++ b/apps/web/src/app/(app)/layout.tsx
+@@ -0,0 +1,33 @@
++import Link from "next/link";
++import { redirect } from "next/navigation";
++import type { ReactNode } from "react";
++
++import { LogoutButton } from "@/components/logout-button";
++import { getMe, ROLE_LABELS } from "@/lib/api";
++
++export const dynamic = "force-dynamic";
++
++// Mise en page de toutes les pages connectées.
++export default async function AppLayout({ children }: { children: ReactNode }) {
++  const me = await getMe();
++  if (!me) redirect("/login");
++
++  return (
++    <>
++      <header className="topbar">
++        <div className="topbar-inner">
++          <span className="brand">{me.clinic_name}</span>
++          <nav>
++            <Link href="/">Tableau de bord</Link>
++            <Link href="/payeurs">Payeurs</Link>
++          </nav>
++          <span className="user">
++            {me.full_name} · {ROLE_LABELS[me.role]}
++          </span>
++          <LogoutButton />
++        </div>
++      </header>
++      <main className="container">{children}</main>
++    </>
++  );
++}
+diff --git a/apps/web/src/app/(app)/page.tsx b/apps/web/src/app/(app)/page.tsx
+new file mode 100644
+index 0000000..49fa6b4
+--- /dev/null
++++ b/apps/web/src/app/(app)/page.tsx
+@@ -0,0 +1,18 @@
++import Link from "next/link";
++
++export default function Dashboard() {
++  return (
++    <>
++      <div className="page-head">
++        <h1>Tableau de bord</h1>
++      </div>
++      <section className="card">
++        <h2>Créances par payeur</h2>
++        <p className="muted" style={{ margin: 0 }}>
++          Les sommes dues apparaîtront ici une fois les bordereaux saisis. Commencez par{" "}
++          <Link href="/payeurs">paramétrer vos payeurs</Link>.
++        </p>
++      </section>
++    </>
++  );
++}
+diff --git a/apps/web/src/app/(app)/payeurs/[id]/page.tsx b/apps/web/src/app/(app)/payeurs/[id]/page.tsx
+new file mode 100644
+index 0000000..2a149cf
+--- /dev/null
++++ b/apps/web/src/app/(app)/payeurs/[id]/page.tsx
+@@ -0,0 +1,126 @@
++import Link from "next/link";
++import { notFound } from "next/navigation";
++
++import { apiFetch, canManageBilling, getMe } from "@/lib/api";
++import { formatDate, formatFcfa, todayIso } from "@/lib/format";
++import { CHANNEL_LABELS, DOCUMENT_LABELS, PAYER_TYPE_LABELS } from "@/lib/labels";
++import type { PayerDetail } from "@/lib/types";
++import { NewConventionForm, ToggleActive } from "./payer-actions";
++
++export default async function PayerPage({ params }: { params: Promise<{ id: string }> }) {
++  const { id } = await params;
++  const [me, res] = await Promise.all([getMe(), apiFetch(`/payers/${id}`)]);
++  if (res.status === 404 || res.status === 422) notFound();
++  if (!res.ok) return <p className="error">Impossible de charger ce payeur.</p>;
++
++  const payer: PayerDetail = await res.json();
++  const canEdit = me ? canManageBilling(me.role) : false;
++  const current = payer.current_convention;
++  const today = todayIso(); // dates ISO : la comparaison de chaînes suffit
++  const upcoming = payer.conventions.find((c) => c.valid_from > today);
++
++  return (
++    <>
++      <p style={{ margin: "0 0 8px" }}>
++        <Link href="/payeurs">← Payeurs</Link>
++      </p>
++      <div className="page-head">
++        <div>
++          <h1>{payer.name}</h1>
++          <p className="muted" style={{ margin: "4px 0 0" }}>
++            {PAYER_TYPE_LABELS[payer.payer_type]} · {CHANNEL_LABELS[payer.channel]}
++            {!payer.is_active && " · Désactivé"}
++          </p>
++        </div>
++        {canEdit && <ToggleActive payerId={payer.id} isActive={payer.is_active} />}
++      </div>
++
++      <section className="card">
++        <h2>Conditions en vigueur</h2>
++        {current ? (
++          <dl className="facts">
++            <dt>Taux de prise en charge</dt>
++            <dd>{current.coverage_rate} %</dd>
++            <dt>Plafond par dossier</dt>
++            <dd>{current.ceiling_per_claim ? formatFcfa(current.ceiling_per_claim) : "Aucun"}</dd>
++            <dt>Délai de paiement prévu</dt>
++            <dd>{current.payment_delay_days} jours</dd>
++            <dt>Pièces exigées</dt>
++            <dd>
++              {current.required_documents.length
++                ? current.required_documents.map((d) => DOCUMENT_LABELS[d]).join(", ")
++                : "Aucune"}
++            </dd>
++            <dt>Période</dt>
++            <dd>
++              Depuis le {formatDate(current.valid_from)}
++              {current.valid_to ? ` jusqu'au ${formatDate(current.valid_to)}` : ""}
++            </dd>
++          </dl>
++        ) : upcoming ? (
++          <p className="muted" style={{ margin: 0 }}>
++            Aucune convention en vigueur aujourd&apos;hui. La prochaine commence le{" "}
++            {formatDate(upcoming.valid_from)}.
++          </p>
++        ) : (
++          <p className="muted" style={{ margin: 0 }}>
++            Aucune convention en vigueur aujourd&apos;hui. Les dossiers de ce payeur ne pourront
++            pas être calculés tant qu&apos;elle n&apos;est pas saisie.
++          </p>
++        )}
++      </section>
++
++      {canEdit && (
++        <div style={{ marginBottom: 20 }}>
++          <NewConventionForm payerId={payer.id} hasCurrent={current !== null} />
++        </div>
++      )}
++
++      <section className="card">
++        <h2>Contact</h2>
++        <dl className="facts">
++          <dt>Email</dt>
++          <dd>{payer.contact_email ?? "—"}</dd>
++          <dt>Téléphone</dt>
++          <dd>{payer.contact_phone ?? "—"}</dd>
++        </dl>
++      </section>
++
++      {payer.conventions.length > 0 && (
++        <section className="card table-wrap">
++          <h2>Historique des conventions</h2>
++          <table>
++            <thead>
++              <tr>
++                <th>Période</th>
++                <th className="num">Taux</th>
++                <th className="num">Plafond</th>
++                <th className="num">Délai</th>
++                <th>Pièces exigées</th>
++              </tr>
++            </thead>
++            <tbody>
++              {payer.conventions.map((c) => (
++                <tr key={c.id}>
++                  <td>
++                    {formatDate(c.valid_from)} → {c.valid_to ? formatDate(c.valid_to) : "sans fin"}
++                    {current?.id === c.id && (
++                      <> <span className="badge badge-success">En vigueur</span></>
++                    )}
++                    {c.valid_from > today && (
++                      <> <span className="badge">À venir</span></>
++                    )}
++                  </td>
++                  <td className="num">{c.coverage_rate} %</td>
++                  <td className="num">{formatFcfa(c.ceiling_per_claim)}</td>
++                  <td className="num">{c.payment_delay_days} j</td>
++                  <td>{c.required_documents.map((d) => DOCUMENT_LABELS[d]).join(", ") || "—"}</td>
++                </tr>
++              ))}
++            </tbody>
++          </table>
++        </section>
++      )}
++    </>
++  );
++}
+diff --git a/apps/web/src/app/(app)/payeurs/[id]/payer-actions.tsx b/apps/web/src/app/(app)/payeurs/[id]/payer-actions.tsx
+new file mode 100644
+index 0000000..11b9737
+--- /dev/null
++++ b/apps/web/src/app/(app)/payeurs/[id]/payer-actions.tsx
+@@ -0,0 +1,113 @@
++"use client";
++
++import { useRouter } from "next/navigation";
++import { useState, type FormEvent } from "react";
++
++import {
++  ConventionFields,
++  emptyConvention,
++  toConventionBody,
++} from "@/components/convention-fields";
++import { apiError, todayIso } from "@/lib/format";
++
++/** Activer / désactiver un payeur. */
++export function ToggleActive({ payerId, isActive }: { payerId: string; isActive: boolean }) {
++  const router = useRouter();
++  const [busy, setBusy] = useState(false);
++  const [error, setError] = useState<string | null>(null);
++
++  async function toggle() {
++    setBusy(true);
++    setError(null);
++    const res = await fetch(`/api/payers/${payerId}`, {
++      method: "PATCH",
++      headers: { "Content-Type": "application/json" },
++      body: JSON.stringify({ is_active: !isActive }),
++    });
++    setBusy(false);
++    if (!res.ok) {
++      setError(await apiError(res));
++      return;
++    }
++    router.refresh();
++  }
++
++  return (
++    <div>
++      <button className="btn" onClick={toggle} disabled={busy}>
++        {isActive ? "Désactiver ce payeur" : "Réactiver ce payeur"}
++      </button>
++      {error && <p role="alert" className="error">{error}</p>}
++    </div>
++  );
++}
++
++/** Ajouter une nouvelle version de la convention. */
++export function NewConventionForm({ payerId, hasCurrent }: { payerId: string; hasCurrent: boolean }) {
++  const router = useRouter();
++  const [open, setOpen] = useState(!hasCurrent);
++  const [draft, setDraft] = useState(emptyConvention(todayIso()));
++  const [error, setError] = useState<string | null>(null);
++  const [saving, setSaving] = useState(false);
++
++  async function onSubmit(event: FormEvent) {
++    event.preventDefault();
++    setError(null);
++    const parsed = toConventionBody(draft);
++    if (parsed.error) {
++      setError(parsed.error);
++      return;
++    }
++    setSaving(true);
++    try {
++      const res = await fetch(`/api/payers/${payerId}/conventions`, {
++        method: "POST",
++        headers: { "Content-Type": "application/json" },
++        body: JSON.stringify(parsed.body),
++      });
++      if (!res.ok) {
++        setError(await apiError(res));
++        return;
++      }
++      setOpen(false);
++      setDraft(emptyConvention(todayIso()));
++      router.refresh();
++    } catch {
++      setError("Serveur injoignable. Vérifiez votre connexion.");
++    } finally {
++      setSaving(false);
++    }
++  }
++
++  if (!open) {
++    return (
++      <button className="btn" onClick={() => setOpen(true)}>
++        Nouvelle convention
++      </button>
++    );
++  }
++
++  return (
++    <form onSubmit={onSubmit} noValidate className="card">
++      <h2>{hasCurrent ? "Nouvelle convention" : "Saisir la convention"}</h2>
++      {hasCurrent && (
++        <p className="muted" style={{ marginTop: 0 }}>
++          La convention actuelle sera automatiquement close la veille de la date d&apos;entrée en
++          vigueur. Les dossiers déjà saisis gardent leurs anciennes conditions.
++        </p>
++      )}
++      <ConventionFields value={draft} onChange={setDraft} />
++      {error && <p role="alert" className="error">{error}</p>}
++      <div className="actions">
++        <button type="submit" className="btn btn-primary" disabled={saving}>
++          {saving ? "Enregistrement…" : "Enregistrer la convention"}
++        </button>
++        {hasCurrent && (
++          <button type="button" className="btn" onClick={() => setOpen(false)}>
++            Annuler
++          </button>
++        )}
++      </div>
++    </form>
++  );
++}
+diff --git a/apps/web/src/app/(app)/payeurs/nouveau/page.tsx b/apps/web/src/app/(app)/payeurs/nouveau/page.tsx
+new file mode 100644
+index 0000000..c14afbe
+--- /dev/null
++++ b/apps/web/src/app/(app)/payeurs/nouveau/page.tsx
+@@ -0,0 +1,18 @@
++import { redirect } from "next/navigation";
++
++import { canManageBilling, getMe } from "@/lib/api";
++import { PayerForm } from "./payer-form";
++
++export default async function NewPayerPage() {
++  const me = await getMe();
++  if (!me || !canManageBilling(me.role)) redirect("/payeurs");
++
++  return (
++    <>
++      <div className="page-head">
++        <h1>Nouveau payeur</h1>
++      </div>
++      <PayerForm />
++    </>
++  );
++}
+diff --git a/apps/web/src/app/(app)/payeurs/nouveau/payer-form.tsx b/apps/web/src/app/(app)/payeurs/nouveau/payer-form.tsx
+new file mode 100644
+index 0000000..280247a
+--- /dev/null
++++ b/apps/web/src/app/(app)/payeurs/nouveau/payer-form.tsx
+@@ -0,0 +1,133 @@
++"use client";
++
++import Link from "next/link";
++import { useRouter } from "next/navigation";
++import { useState, type FormEvent } from "react";
++
++import {
++  ConventionFields,
++  emptyConvention,
++  toConventionBody,
++} from "@/components/convention-fields";
++import { apiError, todayIso } from "@/lib/format";
++import { CHANNEL_LABELS, options, PAYER_TYPE_LABELS } from "@/lib/labels";
++import type { PayerChannel, PayerType } from "@/lib/types";
++
++export function PayerForm() {
++  const router = useRouter();
++  const [name, setName] = useState("");
++  const [payerType, setPayerType] = useState<PayerType>("insurer");
++  const [channel, setChannel] = useState<PayerChannel>("sante_connect");
++  const [email, setEmail] = useState("");
++  const [phone, setPhone] = useState("");
++  const [withConvention, setWithConvention] = useState(true);
++  const [convention, setConvention] = useState(emptyConvention(todayIso()));
++  const [error, setError] = useState<string | null>(null);
++  const [saving, setSaving] = useState(false);
++
++  async function onSubmit(event: FormEvent) {
++    event.preventDefault();
++    setError(null);
++    if (name.trim().length < 2) {
++      setError("Indiquez le nom du payeur.");
++      return;
++    }
++    let conventionBody: object | undefined;
++    if (withConvention) {
++      const parsed = toConventionBody(convention);
++      if (parsed.error) {
++        setError(parsed.error);
++        return;
++      }
++      conventionBody = parsed.body;
++    }
++
++    setSaving(true);
++    try {
++      const res = await fetch("/api/payers", {
++        method: "POST",
++        headers: { "Content-Type": "application/json" },
++        body: JSON.stringify({
++          name,
++          payer_type: payerType,
++          channel,
++          contact_email: email.trim() || null,
++          contact_phone: phone.trim() || null,
++          convention: conventionBody ?? null,
++        }),
++      });
++      if (!res.ok) {
++        setError(await apiError(res));
++        return;
++      }
++      const payer = await res.json();
++      router.push(`/payeurs/${payer.id}`);
++      router.refresh();
++    } catch {
++      setError("Serveur injoignable. Vérifiez votre connexion.");
++    } finally {
++      setSaving(false);
++    }
++  }
++
++  return (
++    <form onSubmit={onSubmit} noValidate>
++      <section className="card">
++        <h2>Payeur</h2>
++        <div className="form-grid">
++          <label className="field">
++            Nom
++            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex. NSIA Assurances" />
++          </label>
++          <label className="field">
++            Type
++            <select value={payerType} onChange={(e) => setPayerType(e.target.value as PayerType)}>
++              {options(PAYER_TYPE_LABELS).map((o) => (
++                <option key={o.value} value={o.value}>{o.label}</option>
++              ))}
++            </select>
++          </label>
++          <label className="field">
++            Canal d&apos;envoi des dossiers
++            <select value={channel} onChange={(e) => setChannel(e.target.value as PayerChannel)}>
++              {options(CHANNEL_LABELS).map((o) => (
++                <option key={o.value} value={o.value}>{o.label}</option>
++              ))}
++            </select>
++          </label>
++          <label className="field">
++            Email de contact
++            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
++          </label>
++          <label className="field">
++            Téléphone de contact
++            <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+225 …" />
++          </label>
++        </div>
++      </section>
++
++      <section className="card">
++        <h2>Convention</h2>
++        <label className="checks" style={{ marginBottom: withConvention ? 16 : 0 }}>
++          <span>
++            <input
++              type="checkbox"
++              checked={withConvention}
++              onChange={(e) => setWithConvention(e.target.checked)}
++            />{" "}
++            Saisir les conditions maintenant
++          </span>
++        </label>
++        {withConvention && <ConventionFields value={convention} onChange={setConvention} />}
++      </section>
++
++      {error && <p role="alert" className="error">{error}</p>}
++      <div className="actions">
++        <button type="submit" className="btn btn-primary" disabled={saving}>
++          {saving ? "Enregistrement…" : "Enregistrer"}
++        </button>
++        <Link href="/payeurs" className="btn">Annuler</Link>
++      </div>
++    </form>
++  );
++}
+diff --git a/apps/web/src/app/(app)/payeurs/page.tsx b/apps/web/src/app/(app)/payeurs/page.tsx
+new file mode 100644
+index 0000000..0096eee
+--- /dev/null
++++ b/apps/web/src/app/(app)/payeurs/page.tsx
+@@ -0,0 +1,83 @@
++import Link from "next/link";
++
++import { apiFetch, canManageBilling, getMe } from "@/lib/api";
++import { formatFcfa } from "@/lib/format";
++import { CHANNEL_LABELS, PAYER_TYPE_LABELS } from "@/lib/labels";
++import type { Payer } from "@/lib/types";
++
++export default async function PayersPage() {
++  const [me, res] = await Promise.all([getMe(), apiFetch("/payers?include_inactive=true")]);
++  const payers: Payer[] = res.ok ? await res.json() : [];
++  const canEdit = me ? canManageBilling(me.role) : false;
++
++  return (
++    <>
++      <div className="page-head">
++        <div>
++          <h1>Payeurs</h1>
++          <p className="muted" style={{ margin: "4px 0 0" }}>
++            Assureurs, gestionnaires, mutuelles et CMU, avec leurs conditions de prise en charge.
++          </p>
++        </div>
++        {canEdit && (
++          <Link className="btn btn-primary" href="/payeurs/nouveau">
++            Ajouter un payeur
++          </Link>
++        )}
++      </div>
++
++      {!res.ok && <p className="error">Impossible de charger les payeurs.</p>}
++
++      {res.ok && payers.length === 0 ? (
++        <section className="card">
++          <p className="muted" style={{ margin: 0 }}>
++            Aucun payeur pour l&apos;instant.
++            {canEdit && " Ajoutez les assureurs et mutuelles avec lesquels votre clinique travaille."}
++          </p>
++        </section>
++      ) : (
++        <div className="card table-wrap" style={{ padding: 0 }}>
++          <table>
++            <thead>
++              <tr>
++                <th>Nom</th>
++                <th>Type</th>
++                <th>Canal</th>
++                <th className="num">Taux</th>
++                <th className="num">Plafond / dossier</th>
++                <th className="num">Délai de paiement</th>
++                <th>Statut</th>
++              </tr>
++            </thead>
++            <tbody>
++              {payers.map((p) => {
++                const c = p.current_convention;
++                return (
++                  <tr key={p.id} className={p.is_active ? undefined : "inactive"}>
++                    <td>
++                      <Link href={`/payeurs/${p.id}`}>{p.name}</Link>
++                    </td>
++                    <td>{PAYER_TYPE_LABELS[p.payer_type]}</td>
++                    <td>{CHANNEL_LABELS[p.channel]}</td>
++                    <td className="num">{c ? `${c.coverage_rate} %` : "—"}</td>
++                    <td className="num">{c ? formatFcfa(c.ceiling_per_claim) : "—"}</td>
++                    <td className="num">{c ? `${c.payment_delay_days} j` : "—"}</td>
++                    <td>
++                      {!p.is_active ? (
++                        <span className="badge">Désactivé</span>
++                      ) : c ? (
++                        <span className="badge badge-success">Actif</span>
++                      ) : (
++                        <span className="badge">Sans convention</span>
++                      )}
++                    </td>
++                  </tr>
++                );
++              })}
++            </tbody>
++          </table>
++        </div>
++      )}
++    </>
++  );
++}
+diff --git a/apps/web/src/app/globals.css b/apps/web/src/app/globals.css
+new file mode 100644
+index 0000000..969983a
+--- /dev/null
++++ b/apps/web/src/app/globals.css
+@@ -0,0 +1,61 @@
++:root {
++  --text: #101828;
++  --muted: #5b6474;
++  --border: #e4e7ec;
++  --bg: #f6f7f9;
++  --primary: #0f6e56;
++  --primary-dark: #085041;
++  --danger: #b42318;
++  --success-bg: #e1f5ee;
++  --success: #085041;
++  --neutral-bg: #f1efe8;
++}
++
++* { box-sizing: border-box; }
++body { margin: 0; font-family: system-ui, sans-serif; color: var(--text); background: var(--bg); }
++a { color: var(--primary); }
++
++.container { max-width: 1040px; margin: 0 auto; padding: 24px 16px 48px; }
++.topbar { background: #fff; border-bottom: 1px solid var(--border); }
++.topbar-inner { max-width: 1040px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
++.topbar nav { display: flex; gap: 16px; flex: 1; }
++.topbar nav a { text-decoration: none; color: var(--muted); font-weight: 500; }
++.topbar nav a:hover { color: var(--text); }
++.brand { font-weight: 600; }
++.user { color: var(--muted); font-size: 14px; }
++
++.page-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
++.page-head h1 { margin: 0; font-size: 22px; }
++.muted { color: var(--muted); }
++
++.card { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
++.card h2 { margin: 0 0 16px; font-size: 17px; }
++
++.btn { display: inline-block; padding: 9px 16px; border-radius: 8px; border: 1px solid var(--border); background: #fff; color: var(--text); font-size: 15px; cursor: pointer; text-decoration: none; }
++.btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
++.btn-primary:hover { background: var(--primary-dark); }
++.btn:disabled { opacity: .6; cursor: default; }
++
++.table-wrap { overflow-x: auto; }
++table { width: 100%; border-collapse: collapse; background: #fff; }
++th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 14px; }
++th { color: var(--muted); font-weight: 500; }
++td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
++tr.inactive td { color: var(--muted); }
++
++.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; background: var(--neutral-bg); color: #444441; }
++.badge-success { background: var(--success-bg); color: var(--success); }
++
++.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; align-items: start; }
++.field { display: grid; gap: 6px; font-size: 14px; align-content: start; }
++.field input, .field select { padding: 9px 11px; font-size: 15px; border: 1px solid #d0d5dd; border-radius: 8px; background: #fff; }
++.field small { color: var(--muted); }
++.checks { display: flex; flex-wrap: wrap; gap: 8px 18px; }
++.checks label { display: flex; gap: 6px; align-items: center; font-size: 14px; }
++.error { color: var(--danger); margin: 8px 0 0; }
++.actions { display: flex; gap: 10px; margin-top: 18px; }
++fieldset { border: 0; padding: 0; margin: 18px 0 0; }
++legend { font-weight: 500; margin-bottom: 10px; }
++dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; }
++dl.facts dt { color: var(--muted); }
++dl.facts dd { margin: 0; }
+diff --git a/apps/web/src/app/layout.tsx b/apps/web/src/app/layout.tsx
+index 0d9047b..7eb7aee 100644
+--- a/apps/web/src/app/layout.tsx
++++ b/apps/web/src/app/layout.tsx
+@@ -1,6 +1,8 @@
+ import type { Metadata } from "next";
+ import type { ReactNode } from "react";
+ 
++import "./globals.css";
++
+ export const metadata: Metadata = {
+   title: "Tiers Payant",
+   description: "Suivi des remboursements d'assurance pour les cliniques",
+@@ -9,7 +11,7 @@ export const metadata: Metadata = {
+ export default function RootLayout({ children }: { children: ReactNode }) {
+   return (
+     <html lang="fr">
+-      <body style={{ fontFamily: "system-ui, sans-serif", margin: 0 }}>{children}</body>
++      <body>{children}</body>
+     </html>
+   );
+ }
+diff --git a/apps/web/src/app/page.tsx b/apps/web/src/app/page.tsx
+deleted file mode 100644
+index d08be74..0000000
+--- a/apps/web/src/app/page.tsx
++++ /dev/null
+@@ -1,32 +0,0 @@
+-import { redirect } from "next/navigation";
+-
+-import { getMe, ROLE_LABELS } from "@/lib/api";
+-import { LogoutButton } from "./logout-button";
+-
+-export const dynamic = "force-dynamic";
+-
+-export default async function Home() {
+-  const me = await getMe();
+-  if (!me) redirect("/login");
+-
+-  return (
+-    <main style={{ maxWidth: 960, margin: "0 auto", padding: "24px 16px" }}>
+-      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+-        <div>
+-          <h1 style={{ margin: 0, fontSize: 22 }}>{me.clinic_name}</h1>
+-          <p style={{ margin: "4px 0 0", color: "#555" }}>
+-            {me.full_name} · {ROLE_LABELS[me.role]}
+-          </p>
+-        </div>
+-        <LogoutButton />
+-      </header>
+-
+-      <section style={{ marginTop: 32, padding: 20, border: "1px solid #e4e7ec", borderRadius: 12 }}>
+-        <h2 style={{ marginTop: 0, fontSize: 18 }}>Tableau de bord</h2>
+-        <p style={{ color: "#555", marginBottom: 0 }}>
+-          Les créances par payeur apparaîtront ici une fois les payeurs et les bordereaux saisis.
+-        </p>
+-      </section>
+-    </main>
+-  );
+-}
+diff --git a/apps/web/src/components/convention-fields.tsx b/apps/web/src/components/convention-fields.tsx
+new file mode 100644
+index 0000000..ac350ca
+--- /dev/null
++++ b/apps/web/src/components/convention-fields.tsx
+@@ -0,0 +1,122 @@
++"use client";
++
++import { DOCUMENT_LABELS, options } from "@/lib/labels";
++import type { DocumentType } from "@/lib/types";
++
++export type ConventionDraft = {
++  coverage_rate: string;
++  ceiling_per_claim: string;
++  payment_delay_days: string;
++  required_documents: DocumentType[];
++  valid_from: string;
++};
++
++export function emptyConvention(validFrom: string): ConventionDraft {
++  return {
++    coverage_rate: "80",
++    ceiling_per_claim: "",
++    payment_delay_days: "60",
++    required_documents: ["authorization", "invoice"],
++    valid_from: validFrom,
++  };
++}
++
++/** Convertit le brouillon du formulaire en corps de requête, ou renvoie une erreur. */
++export function toConventionBody(draft: ConventionDraft): { body?: object; error?: string } {
++  const rate = Number(draft.coverage_rate);
++  if (draft.coverage_rate === "" || !Number.isInteger(rate) || rate < 0 || rate > 100) {
++    return { error: "Le taux doit être un nombre entier entre 0 et 100." };
++  }
++  const delay = Number(draft.payment_delay_days);
++  if (draft.payment_delay_days === "" || !Number.isInteger(delay) || delay < 0 || delay > 365) {
++    return { error: "Le délai de paiement doit être un nombre de jours entre 0 et 365." };
++  }
++  const ceilingRaw = draft.ceiling_per_claim.replace(/\s/g, "");
++  const ceiling = ceilingRaw === "" ? null : Number(ceilingRaw);
++  if (ceiling !== null && (!Number.isInteger(ceiling) || ceiling <= 0)) {
++    return { error: "Le plafond doit être un montant positif en FCFA, ou rester vide." };
++  }
++  if (!draft.valid_from) return { error: "Indiquez la date d'entrée en vigueur." };
++  return {
++    body: {
++      coverage_rate: rate,
++      payment_delay_days: delay,
++      ceiling_per_claim: ceiling,
++      required_documents: draft.required_documents,
++      valid_from: draft.valid_from,
++    },
++  };
++}
++
++export function ConventionFields({
++  value,
++  onChange,
++}: {
++  value: ConventionDraft;
++  onChange: (next: ConventionDraft) => void;
++}) {
++  const set = (patch: Partial<ConventionDraft>) => onChange({ ...value, ...patch });
++
++  function toggleDoc(doc: DocumentType, checked: boolean) {
++    const docs = checked
++      ? [...value.required_documents, doc]
++      : value.required_documents.filter((d) => d !== doc);
++    set({ required_documents: docs });
++  }
++
++  return (
++    <>
++      <div className="form-grid">
++        <label className="field">
++          Taux de prise en charge (%)
++          <input
++            inputMode="numeric"
++            value={value.coverage_rate}
++            onChange={(e) => set({ coverage_rate: e.target.value })}
++          />
++        </label>
++        <label className="field">
++          Plafond par dossier (FCFA)
++          <input
++            inputMode="numeric"
++            placeholder="Aucun"
++            value={value.ceiling_per_claim}
++            onChange={(e) => set({ ceiling_per_claim: e.target.value })}
++          />
++        </label>
++        <label className="field">
++          Délai de paiement prévu (jours)
++          <input
++            inputMode="numeric"
++            value={value.payment_delay_days}
++            onChange={(e) => set({ payment_delay_days: e.target.value })}
++          />
++          <small>Sert à calculer l&apos;échéance des bordereaux.</small>
++        </label>
++        <label className="field">
++          En vigueur à partir du
++          <input
++            type="date"
++            value={value.valid_from}
++            onChange={(e) => set({ valid_from: e.target.value })}
++          />
++        </label>
++      </div>
++      <fieldset>
++        <legend>Pièces exigées pour chaque dossier</legend>
++        <div className="checks">
++          {options(DOCUMENT_LABELS).map(({ value: doc, label }) => (
++            <label key={doc}>
++              <input
++                type="checkbox"
++                checked={value.required_documents.includes(doc)}
++                onChange={(e) => toggleDoc(doc, e.target.checked)}
++              />
++              {label}
++            </label>
++          ))}
++        </div>
++      </fieldset>
++    </>
++  );
++}
+diff --git a/apps/web/src/app/logout-button.tsx b/apps/web/src/components/logout-button.tsx
+similarity index 66%
+rename from apps/web/src/app/logout-button.tsx
+rename to apps/web/src/components/logout-button.tsx
+index bc4e54b..15c7f9e 100644
+--- a/apps/web/src/app/logout-button.tsx
++++ b/apps/web/src/components/logout-button.tsx
+@@ -12,10 +12,7 @@ export function LogoutButton() {
+   }
+ 
+   return (
+-    <button
+-      onClick={logout}
+-      style={{ padding: "8px 14px", border: "1px solid #d0d5dd", borderRadius: 8, background: "#fff", cursor: "pointer" }}
+-    >
++    <button className="btn" onClick={logout}>
+       Se déconnecter
+     </button>
+   );
+diff --git a/apps/web/src/lib/api.ts b/apps/web/src/lib/api.ts
+index f60dca5..868d9d3 100644
+--- a/apps/web/src/lib/api.ts
++++ b/apps/web/src/lib/api.ts
+@@ -34,6 +34,11 @@ export async function getMe(): Promise<Me | null> {
+   }
+ }
+ 
++/** Rôles autorisés à modifier les payeurs et la facturation. */
++export function canManageBilling(role: Role): boolean {
++  return role === "manager" || role === "billing" || role === "admin";
++}
++
+ export const ROLE_LABELS: Record<Role, string> = {
+   reception: "Accueil",
+   billing: "Facturation",
+diff --git a/apps/web/src/lib/format.ts b/apps/web/src/lib/format.ts
+new file mode 100644
+index 0000000..8dee2d6
+--- /dev/null
++++ b/apps/web/src/lib/format.ts
+@@ -0,0 +1,31 @@
++const fcfa = new Intl.NumberFormat("fr-FR");
++
++/** 1500000 -> "1 500 000 FCFA" */
++export function formatFcfa(amount: number | null | undefined): string {
++  return amount == null ? "—" : `${fcfa.format(amount)} FCFA`;
++}
++
++/** "2027-01-15" -> "15/01/2027" (sans décalage de fuseau horaire) */
++export function formatDate(iso: string | null | undefined): string {
++  if (!iso) return "—";
++  const [y, m, d] = iso.split("-");
++  return `${d}/${m}/${y}`;
++}
++
++export function todayIso(): string {
++  const now = new Date();
++  const pad = (n: number) => String(n).padStart(2, "0");
++  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
++}
++
++/** Message d'erreur lisible à partir d'une réponse FastAPI. */
++export async function apiError(res: Response): Promise<string> {
++  try {
++    const body = await res.json();
++    if (typeof body.detail === "string") return body.detail;
++    if (Array.isArray(body.detail)) return "Certaines valeurs sont invalides. Vérifiez le formulaire.";
++  } catch {
++    /* réponse non JSON */
++  }
++  return res.status === 403 ? "Vous n'avez pas les droits pour cette action." : "Une erreur est survenue.";
++}
+diff --git a/apps/web/src/lib/labels.ts b/apps/web/src/lib/labels.ts
+new file mode 100644
+index 0000000..705570d
+--- /dev/null
++++ b/apps/web/src/lib/labels.ts
+@@ -0,0 +1,30 @@
++import type { DocumentType, PayerChannel, PayerType } from "./types";
++
++export const PAYER_TYPE_LABELS: Record<PayerType, string> = {
++  insurer: "Compagnie d'assurance",
++  tpa: "Gestionnaire de tiers payant",
++  mutual: "Mutuelle",
++  cmu: "CMU / CNAM",
++  company: "Entreprise",
++  other: "Autre",
++};
++
++export const CHANNEL_LABELS: Record<PayerChannel, string> = {
++  sante_connect: "ASACI Santé Connect",
++  portal: "Portail du payeur",
++  email: "Email",
++  paper: "Papier",
++  other: "Autre",
++};
++
++export const DOCUMENT_LABELS: Record<DocumentType, string> = {
++  card: "Carte d'assuré",
++  authorization: "Bon de prise en charge",
++  prescription: "Ordonnance",
++  invoice: "Facture",
++  other: "Autre pièce",
++};
++
++export function options<T extends string>(labels: Record<T, string>) {
++  return (Object.entries(labels) as [T, string][]).map(([value, label]) => ({ value, label }));
++}
+diff --git a/apps/web/src/lib/types.ts b/apps/web/src/lib/types.ts
+new file mode 100644
+index 0000000..23eabaf
+--- /dev/null
++++ b/apps/web/src/lib/types.ts
+@@ -0,0 +1,30 @@
++// Types des réponses de l'API (à remplacer plus tard par les types générés
++// depuis l'OpenAPI avec `npm run api:types`).
++
++export type PayerType = "insurer" | "tpa" | "mutual" | "cmu" | "company" | "other";
++export type PayerChannel = "sante_connect" | "portal" | "email" | "paper" | "other";
++export type DocumentType = "card" | "authorization" | "prescription" | "invoice" | "other";
++
++export type Convention = {
++  id: string;
++  coverage_rate: number;
++  ceiling_per_claim: number | null;
++  payment_delay_days: number;
++  required_documents: DocumentType[];
++  batch_format: string | null;
++  valid_from: string;
++  valid_to: string | null;
++};
++
++export type Payer = {
++  id: string;
++  name: string;
++  payer_type: PayerType;
++  channel: PayerChannel;
++  contact_email: string | null;
++  contact_phone: string | null;
++  is_active: boolean;
++  current_convention: Convention | null;
++};
++
++export type PayerDetail = Payer & { conventions: Convention[] };
+diff --git a/backend/app/api/deps.py b/backend/app/api/deps.py
+index 00d3db9..71f7c13 100644
+--- a/backend/app/api/deps.py
++++ b/backend/app/api/deps.py
+@@ -70,3 +70,7 @@ def require_roles(*roles: UserRole) -> Callable[[Context], Context]:
+ 
+ 
+ ManagerContext = Annotated[Context, Depends(require_roles(UserRole.MANAGER))]
++# Gérant ou facturier : paramétrage des payeurs, facturation.
++BillingContext = Annotated[
++    Context, Depends(require_roles(UserRole.MANAGER, UserRole.BILLING))
++]
+diff --git a/backend/app/api/payers.py b/backend/app/api/payers.py
+new file mode 100644
+index 0000000..b95e81d
+--- /dev/null
++++ b/backend/app/api/payers.py
+@@ -0,0 +1,136 @@
++"""Payeurs et conventions.
++
++Lecture : tous les rôles (l'accueil doit voir les taux).
++Écriture : gérant et facturier.
++"""
++
++import uuid
++from datetime import date
++
++from fastapi import APIRouter, HTTPException, status
++from sqlalchemy import select
++from sqlalchemy.exc import IntegrityError
++from sqlalchemy.orm import Session, selectinload
++
++from app.api.deps import BillingContext, CurrentContext
++from app.models import Convention, Payer
++from app.schemas.payer import (
++    ConventionIn,
++    ConventionOut,
++    PayerDetailOut,
++    PayerIn,
++    PayerOut,
++    PayerUpdate,
++)
++from app.services.conventions import ConventionConflict, active_on, plan_new_period
++
++router = APIRouter(prefix="/payers", tags=["payers"])
++
++NAME_TAKEN = HTTPException(status.HTTP_409_CONFLICT, "Un payeur porte déjà ce nom")
++
++
++def _get_payer(db: Session, payer_id: uuid.UUID) -> Payer:
++    # La RLS garantit qu'un payeur d'une autre clinique est introuvable (404).
++    payer = db.scalar(
++        select(Payer).where(Payer.id == payer_id).options(selectinload(Payer.conventions))
++    )
++    if payer is None:
++        raise HTTPException(status.HTTP_404_NOT_FOUND, "Payeur introuvable")
++    return payer
++
++
++def _to_out(payer: Payer, today: date, *, detail: bool = False) -> PayerOut:
++    current = active_on(payer.conventions, today)
++    data = PayerOut.model_validate(payer).model_dump()
++    data["current_convention"] = ConventionOut.model_validate(current) if current else None
++    if not detail:
++        return PayerOut(**data)
++    history = sorted(payer.conventions, key=lambda c: c.valid_from, reverse=True)
++    return PayerDetailOut(**data, conventions=[ConventionOut.model_validate(c) for c in history])
++
++
++def _add_convention(db: Session, payer: Payer, body: ConventionIn) -> Convention:
++    try:
++        closing = plan_new_period(payer.conventions, body.valid_from, body.valid_to)
++    except ConventionConflict as exc:
++        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
++    if closing is not None:
++        payer.conventions[closing.index].valid_to = closing.valid_to
++
++    convention = Convention(
++        clinic_id=payer.clinic_id,
++        coverage_rate=body.coverage_rate,
++        ceiling_per_claim=body.ceiling_per_claim,
++        payment_delay_days=body.payment_delay_days,
++        required_documents=[d.value for d in body.required_documents],
++        batch_format=body.batch_format,
++        valid_from=body.valid_from,
++        valid_to=body.valid_to,
++    )
++    payer.conventions.append(convention)
++    db.flush()
++    return convention
++
++
++@router.get("", response_model=list[PayerOut])
++def list_payers(ctx: CurrentContext, include_inactive: bool = False) -> list[PayerOut]:
++    query = select(Payer).options(selectinload(Payer.conventions)).order_by(Payer.name)
++    if not include_inactive:
++        query = query.where(Payer.is_active.is_(True))
++    today = date.today()
++    return [_to_out(p, today) for p in ctx.db.scalars(query)]
++
++
++@router.post("", response_model=PayerDetailOut, status_code=status.HTTP_201_CREATED)
++def create_payer(body: PayerIn, ctx: BillingContext) -> PayerOut:
++    payer = Payer(
++        clinic_id=ctx.user.clinic_id,
++        name=body.name,
++        payer_type=body.payer_type,
++        channel=body.channel,
++        contact_email=body.contact_email,
++        contact_phone=body.contact_phone,
++        conventions=[],
++    )
++    ctx.db.add(payer)
++    try:
++        ctx.db.flush()
++    except IntegrityError:
++        raise NAME_TAKEN from None
++    if body.convention is not None:
++        _add_convention(ctx.db, payer, body.convention)
++    return _to_out(payer, date.today(), detail=True)
++
++
++@router.get("/{payer_id}", response_model=PayerDetailOut)
++def get_payer(payer_id: uuid.UUID, ctx: CurrentContext) -> PayerOut:
++    return _to_out(_get_payer(ctx.db, payer_id), date.today(), detail=True)
++
++
++@router.patch("/{payer_id}", response_model=PayerDetailOut)
++def update_payer(payer_id: uuid.UUID, body: PayerUpdate, ctx: BillingContext) -> PayerOut:
++    payer = _get_payer(ctx.db, payer_id)
++    changes = body.model_dump(exclude_unset=True)
++    if "name" in changes and changes["name"] is not None:
++        changes["name"] = " ".join(changes["name"].split())
++    for field, value in changes.items():
++        if field in {"name", "payer_type", "channel", "is_active"} and value is None:
++            continue  # champs obligatoires : on ignore un null explicite
++        setattr(payer, field, value)
++    try:
++        ctx.db.flush()
++    except IntegrityError:
++        raise NAME_TAKEN from None
++    return _to_out(payer, date.today(), detail=True)
++
++
++@router.post(
++    "/{payer_id}/conventions",
++    response_model=ConventionOut,
++    status_code=status.HTTP_201_CREATED,
++)
++def add_convention(payer_id: uuid.UUID, body: ConventionIn, ctx: BillingContext) -> Convention:
++    """Ajoute une nouvelle version de la convention. La précédente est close
++    la veille de `valid_from`."""
++    payer = _get_payer(ctx.db, payer_id)
++    return _add_convention(ctx.db, payer, body)
+diff --git a/backend/app/api/router.py b/backend/app/api/router.py
+index 31a5a4c..056391c 100644
+--- a/backend/app/api/router.py
++++ b/backend/app/api/router.py
+@@ -6,9 +6,10 @@ puis l'inclure ici.
+ 
+ from fastapi import APIRouter
+ 
+-from app.api import auth, system, users
++from app.api import auth, payers, system, users
+ 
+ api_router = APIRouter()
+ api_router.include_router(system.router)
+ api_router.include_router(auth.router)
+ api_router.include_router(users.router)
++api_router.include_router(payers.router)
+diff --git a/backend/app/schemas/payer.py b/backend/app/schemas/payer.py
+new file mode 100644
+index 0000000..76d879a
+--- /dev/null
++++ b/backend/app/schemas/payer.py
+@@ -0,0 +1,81 @@
++"""Schémas Pydantic des payeurs et conventions."""
++
++import uuid
++from datetime import date
++
++from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
++
++from app.models.enums import DocumentType, PayerChannel, PayerType
++
++
++class ConventionIn(BaseModel):
++    coverage_rate: int = Field(ge=0, le=100, description="Taux de prise en charge en %")
++    ceiling_per_claim: int | None = Field(
++        default=None, gt=0, description="Plafond par dossier en FCFA"
++    )
++    payment_delay_days: int = Field(default=60, ge=0, le=365)
++    required_documents: list[DocumentType] = Field(default_factory=list)
++    batch_format: str | None = Field(default=None, max_length=50)
++    valid_from: date
++    valid_to: date | None = None
++
++    @field_validator("required_documents")
++    @classmethod
++    def unique_documents(cls, value: list[DocumentType]) -> list[DocumentType]:
++        return list(dict.fromkeys(value))  # sans doublons, ordre conservé
++
++
++class ConventionOut(BaseModel):
++    model_config = ConfigDict(from_attributes=True)
++
++    id: uuid.UUID
++    coverage_rate: int
++    ceiling_per_claim: int | None
++    payment_delay_days: int
++    required_documents: list[DocumentType]
++    batch_format: str | None
++    valid_from: date
++    valid_to: date | None
++
++
++class PayerIn(BaseModel):
++    name: str = Field(min_length=2, max_length=200)
++    payer_type: PayerType
++    channel: PayerChannel
++    contact_email: EmailStr | None = None
++    contact_phone: str | None = Field(default=None, max_length=30)
++    # Convention de départ, facultative : on peut la saisir plus tard.
++    convention: ConventionIn | None = None
++
++    @field_validator("name")
++    @classmethod
++    def strip_name(cls, value: str) -> str:
++        return " ".join(value.split())
++
++
++class PayerUpdate(BaseModel):
++    """Champs modifiables ; ceux qui sont absents ne changent pas."""
++
++    name: str | None = Field(default=None, min_length=2, max_length=200)
++    payer_type: PayerType | None = None
++    channel: PayerChannel | None = None
++    contact_email: EmailStr | None = None
++    contact_phone: str | None = Field(default=None, max_length=30)
++    is_active: bool | None = None
++
++
++class PayerOut(BaseModel):
++    model_config = ConfigDict(from_attributes=True)
++
++    id: uuid.UUID
++    name: str
++    payer_type: PayerType
++    channel: PayerChannel
++    contact_email: str | None
++    contact_phone: str | None
++    is_active: bool
++    current_convention: ConventionOut | None = None
++
++
++class PayerDetailOut(PayerOut):
++    conventions: list[ConventionOut] = Field(default_factory=list)
+diff --git a/backend/app/services/conventions.py b/backend/app/services/conventions.py
+new file mode 100644
+index 0000000..492f9d6
+--- /dev/null
++++ b/backend/app/services/conventions.py
+@@ -0,0 +1,65 @@
++"""Versionnement des conventions d'un payeur.
++
++Une convention s'applique du `valid_from` au `valid_to` inclus (`None` =
++sans fin). Les périodes d'un même payeur ne se chevauchent jamais : une
++nouvelle convention clôt automatiquement la précédente la veille de son
++entrée en vigueur. Les anciennes conventions sont conservées pour que les
++dossiers déjà saisis gardent leurs règles.
++"""
++
++from dataclasses import dataclass
++from datetime import date, timedelta
++from typing import Protocol
++
++
++class Period(Protocol):
++    valid_from: date
++    valid_to: date | None
++
++
++def is_active_on(period: Period, day: date) -> bool:
++    return period.valid_from <= day and (period.valid_to is None or day <= period.valid_to)
++
++
++def active_on[P: Period](periods: list[P], day: date) -> P | None:
++    """Convention en vigueur à une date donnée (la plus récente si plusieurs)."""
++    matching = [p for p in periods if is_active_on(p, day)]
++    return max(matching, key=lambda p: p.valid_from, default=None)
++
++
++class ConventionConflict(ValueError):
++    """La nouvelle convention ne peut pas s'insérer dans l'historique."""
++
++
++@dataclass(frozen=True)
++class Closing:
++    """Convention existante à clore à la date `valid_to`."""
++
++    index: int
++    valid_to: date
++
++
++def plan_new_period(
++    existing: list[Period], valid_from: date, valid_to: date | None
++) -> Closing | None:
++    """Vérifie qu'une nouvelle période peut être ajoutée après les existantes,
++    et indique s'il faut clore la dernière.
++
++    Règle : on n'ajoute une convention qu'après la plus récente (pas de
++    réécriture du passé). Si la plus récente court encore à `valid_from`,
++    elle est close la veille.
++    """
++    if valid_to is not None and valid_to < valid_from:
++        raise ConventionConflict("La date de fin précède la date de début.")
++    if not existing:
++        return None
++
++    latest_index, latest = max(enumerate(existing), key=lambda item: item[1].valid_from)
++    if valid_from <= latest.valid_from:
++        raise ConventionConflict(
++            "La nouvelle convention doit commencer après le "
++            f"{latest.valid_from.strftime('%d/%m/%Y')}, début de la convention la plus récente."
++        )
++    if latest.valid_to is None or latest.valid_to >= valid_from:
++        return Closing(index=latest_index, valid_to=valid_from - timedelta(days=1))
++    return None
+diff --git a/backend/tests/test_conventions.py b/backend/tests/test_conventions.py
+new file mode 100644
+index 0000000..7551753
+--- /dev/null
++++ b/backend/tests/test_conventions.py
+@@ -0,0 +1,72 @@
++from dataclasses import dataclass
++from datetime import date
++
++import pytest
++
++from app.services.conventions import (
++    Closing,
++    ConventionConflict,
++    active_on,
++    is_active_on,
++    plan_new_period,
++)
++
++
++@dataclass
++class P:
++    valid_from: date
++    valid_to: date | None = None
++
++
++def test_is_active_on_bounds_inclusive():
++    p = P(date(2027, 1, 1), date(2027, 12, 31))
++    assert is_active_on(p, date(2027, 1, 1))
++    assert is_active_on(p, date(2027, 12, 31))
++    assert not is_active_on(p, date(2026, 12, 31))
++    assert not is_active_on(p, date(2028, 1, 1))
++
++
++def test_active_on_picks_matching_period():
++    old = P(date(2026, 1, 1), date(2026, 12, 31))
++    new = P(date(2027, 1, 1))
++    assert active_on([old, new], date(2026, 6, 1)) is old
++    assert active_on([old, new], date(2027, 6, 1)) is new
++    assert active_on([old, new], date(2025, 6, 1)) is None
++    assert active_on([], date(2027, 1, 1)) is None
++
++
++def test_first_convention_needs_no_closing():
++    assert plan_new_period([], date(2027, 1, 1), None) is None
++
++
++def test_new_convention_closes_open_one_the_day_before():
++    existing = [P(date(2026, 1, 1))]
++    assert plan_new_period(existing, date(2027, 1, 1), None) == Closing(0, date(2026, 12, 31))
++
++
++def test_new_convention_shortens_overlapping_end():
++    existing = [P(date(2026, 1, 1), date(2027, 6, 30))]
++    assert plan_new_period(existing, date(2027, 1, 1), None) == Closing(0, date(2026, 12, 31))
++
++
++def test_no_closing_when_previous_already_ended():
++    existing = [P(date(2026, 1, 1), date(2026, 6, 30))]
++    assert plan_new_period(existing, date(2027, 1, 1), None) is None
++
++
++def test_only_latest_convention_is_closed():
++    existing = [P(date(2025, 1, 1), date(2025, 12, 31)), P(date(2026, 1, 1))]
++    assert plan_new_period(existing, date(2027, 1, 1), None) == Closing(1, date(2026, 12, 31))
++
++
++def test_cannot_rewrite_the_past():
++    existing = [P(date(2026, 1, 1))]
++    with pytest.raises(ConventionConflict):
++        plan_new_period(existing, date(2026, 1, 1), None)
++    with pytest.raises(ConventionConflict):
++        plan_new_period(existing, date(2025, 6, 1), None)
++
++
++def test_end_before_start_rejected():
++    with pytest.raises(ConventionConflict):
++        plan_new_period([], date(2027, 1, 1), date(2026, 12, 31))
+diff --git a/backend/tests/test_payers.py b/backend/tests/test_payers.py
+new file mode 100644
+index 0000000..1bd94b1
+--- /dev/null
++++ b/backend/tests/test_payers.py
+@@ -0,0 +1,186 @@
++"""Payeurs et conventions via l'API. Nécessite une base migrée."""
++
++import uuid
++from datetime import date, timedelta
++
++import pytest
++from fastapi.testclient import TestClient
++from sqlalchemy import create_engine, text
++from sqlalchemy.exc import OperationalError
++from sqlalchemy.orm import Session
++
++from app.core.config import settings
++from app.core.security import hash_password
++from app.main import app
++from app.models import Clinic, User
++from app.models.enums import UserRole
++
++PASSWORD = "motdepasse-solide"
++TODAY = date.today()
++
++
++@pytest.fixture(scope="module")
++def accounts():
++    try:
++        admin = create_engine(settings.migrations_database_url)
++        admin.connect().close()
++    except OperationalError:
++        pytest.skip("Base de données non disponible")
++
++    tag = uuid.uuid4().hex[:8]
++    a, b = uuid.uuid4(), uuid.uuid4()
++    emails = {
++        "billing_a": f"factu-a-{tag}@test.ci",
++        "reception_a": f"accueil-a-{tag}@test.ci",
++        "manager_b": f"gerant-b-{tag}@test.ci",
++    }
++    pw = hash_password(PASSWORD)
++    with Session(admin) as s, s.begin():
++        s.add_all([Clinic(id=a, name="Clinique A"), Clinic(id=b, name="Clinique B")])
++        s.flush()
++        s.add_all(
++            [
++                User(clinic_id=a, full_name="Facturier A", email=emails["billing_a"],
++                     role=UserRole.BILLING, password_hash=pw),
++                User(clinic_id=a, full_name="Accueil A", email=emails["reception_a"],
++                     role=UserRole.RECEPTION, password_hash=pw),
++                User(clinic_id=b, full_name="Gérant B", email=emails["manager_b"],
++                     role=UserRole.MANAGER, password_hash=pw),
++            ]
++        )
++    yield emails
++    with Session(admin) as s, s.begin():
++        s.execute(text("DELETE FROM clinics WHERE id IN (:a, :b)"), {"a": a, "b": b})
++
++
++def login(email: str) -> TestClient:
++    client = TestClient(app)
++    assert client.post("/auth/login", json={"email": email, "password": PASSWORD}).is_success
++    return client
++
++
++def new_payer(client: TestClient, name: str | None = None, **convention) -> dict:
++    body = {
++        "name": name or f"Assureur {uuid.uuid4().hex[:6]}",
++        "payer_type": "insurer",
++        "channel": "sante_connect",
++        "contact_email": "prestataires@assureur.ci",
++    }
++    if convention is not None:
++        body["convention"] = {
++            "coverage_rate": 80,
++            "payment_delay_days": 45,
++            "required_documents": ["authorization", "invoice"],
++            "valid_from": (TODAY - timedelta(days=30)).isoformat(),
++            **convention,
++        }
++    r = client.post("/payers", json=body)
++    assert r.status_code == 201, r.text
++    return r.json()
++
++
++def test_create_payer_with_convention(accounts):
++    payer = new_payer(login(accounts["billing_a"]))
++    assert payer["current_convention"]["coverage_rate"] == 80
++    assert payer["current_convention"]["required_documents"] == ["authorization", "invoice"]
++    assert len(payer["conventions"]) == 1
++
++
++def test_create_payer_without_convention(accounts):
++    client = login(accounts["billing_a"])
++    r = client.post(
++        "/payers", json={"name": "Mutuelle sans convention", "payer_type": "mutual",
++                         "channel": "paper"},
++    )
++    assert r.status_code == 201
++    assert r.json()["current_convention"] is None
++
++
++def test_name_is_normalized_and_unique(accounts):
++    client = login(accounts["billing_a"])
++    name = f"Assur {uuid.uuid4().hex[:6]}"
++    new_payer(client, name=f"  {name}  ")
++    r = client.post("/payers", json={"name": name, "payer_type": "insurer", "channel": "email"})
++    assert r.status_code == 409
++
++
++def test_reception_can_read_but_not_write(accounts):
++    payer = new_payer(login(accounts["billing_a"]))
++    reception = login(accounts["reception_a"])
++    assert reception.get(f"/payers/{payer['id']}").status_code == 200
++    r = reception.post("/payers", json={"name": "Interdit", "payer_type": "insurer",
++                                        "channel": "email"})
++    assert r.status_code == 403
++    assert reception.patch(f"/payers/{payer['id']}", json={"is_active": False}).status_code == 403
++
++
++def test_other_clinic_cannot_see_payer(accounts):
++    payer = new_payer(login(accounts["billing_a"]))
++    other = login(accounts["manager_b"])
++    assert other.get(f"/payers/{payer['id']}").status_code == 404
++    assert payer["id"] not in {p["id"] for p in other.get("/payers").json()}
++    r = other.post(f"/payers/{payer['id']}/conventions",
++                   json={"coverage_rate": 50, "valid_from": TODAY.isoformat()})
++    assert r.status_code == 404
++
++
++def test_new_convention_closes_previous(accounts):
++    client = login(accounts["billing_a"])
++    payer = new_payer(client)
++    start = TODAY + timedelta(days=10)
++    r = client.post(f"/payers/{payer['id']}/conventions",
++                    json={"coverage_rate": 70, "valid_from": start.isoformat()})
++    assert r.status_code == 201
++
++    detail = client.get(f"/payers/{payer['id']}").json()
++    newest, previous = detail["conventions"]
++    assert newest["coverage_rate"] == 70
++    assert previous["valid_to"] == (start - timedelta(days=1)).isoformat()
++    # Aujourd'hui, c'est encore l'ancienne convention qui s'applique.
++    assert detail["current_convention"]["coverage_rate"] == 80
++
++
++def test_convention_cannot_rewrite_past(accounts):
++    client = login(accounts["billing_a"])
++    payer = new_payer(client)
++    r = client.post(f"/payers/{payer['id']}/conventions",
++                    json={"coverage_rate": 70,
++                          "valid_from": (TODAY - timedelta(days=60)).isoformat()})
++    assert r.status_code == 409
++
++
++@pytest.mark.parametrize(
++    "convention",
++    [
++        {"coverage_rate": 120},
++        {"coverage_rate": 80, "ceiling_per_claim": 0},
++        {"coverage_rate": 80, "required_documents": ["passeport"]},
++    ],
++)
++def test_invalid_convention_rejected(accounts, convention):
++    client = login(accounts["billing_a"])
++    r = client.post("/payers", json={
++        "name": f"Invalide {uuid.uuid4().hex[:6]}", "payer_type": "insurer", "channel": "email",
++        "convention": {"valid_from": TODAY.isoformat(), **convention},
++    })
++    assert r.status_code == 422
++
++
++def test_deactivate_hides_from_default_list(accounts):
++    client = login(accounts["billing_a"])
++    payer = new_payer(client)
++    r = client.patch(f"/payers/{payer['id']}", json={"is_active": False})
++    assert r.status_code == 200 and r.json()["is_active"] is False
++    assert payer["id"] not in {p["id"] for p in client.get("/payers").json()}
++    all_ids = {p["id"] for p in client.get("/payers?include_inactive=true").json()}
++    assert payer["id"] in all_ids
++
++
++def test_update_payer_fields(accounts):
++    client = login(accounts["billing_a"])
++    payer = new_payer(client)
++    r = client.patch(f"/payers/{payer['id']}",
++                     json={"channel": "portal", "contact_phone": "+225 07 00 00 00 00"})
++    assert r.status_code == 200
++    assert r.json()["channel"] == "portal"
++    assert r.json()["contact_phone"] == "+225 07 00 00 00 00"
+-- 
+2.43.0
+
