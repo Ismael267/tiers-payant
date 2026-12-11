@@ -70,3 +70,7 @@ def require_roles(*roles: UserRole) -> Callable[[Context], Context]:
 
 
 ManagerContext = Annotated[Context, Depends(require_roles(UserRole.MANAGER))]
+# Gérant ou facturier : paramétrage des payeurs, facturation.
+BillingContext = Annotated[
+    Context, Depends(require_roles(UserRole.MANAGER, UserRole.BILLING))
+]

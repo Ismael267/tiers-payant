@@ -129,7 +129,7 @@ npm run dev
 ## Prochaines étapes
 
 1. ~~Authentification (JWT en cookie httpOnly) et rôles~~ ✅
-2. CRUD payeurs et conventions
+2. ~~Payeurs et conventions (versionnées)~~ ✅
 3. Saisie des dossiers avec `compute_split` et `check_claim`
 4. Génération des bordereaux (PDF avec WeasyPrint, Excel)
 5. Import Excel des impayés existants

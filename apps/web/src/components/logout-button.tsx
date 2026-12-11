@@ -12,10 +12,7 @@ export function LogoutButton() {
   }
 
   return (
-    <button
-      onClick={logout}
-      style={{ padding: "8px 14px", border: "1px solid #d0d5dd", borderRadius: 8, background: "#fff", cursor: "pointer" }}
-    >
+    <button className="btn" onClick={logout}>
       Se déconnecter
     </button>
   );

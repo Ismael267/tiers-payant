@@ -34,6 +34,11 @@ export async function getMe(): Promise<Me | null> {
   }
 }
 
+/** Rôles autorisés à modifier les payeurs et la facturation. */
+export function canManageBilling(role: Role): boolean {
+  return role === "manager" || role === "billing" || role === "admin";
+}
+
 export const ROLE_LABELS: Record<Role, string> = {
   reception: "Accueil",
   billing: "Facturation",
