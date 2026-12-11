@@ -42,9 +42,7 @@ def str_enum(enum_cls: type[StrEnum], name: str) -> Enum:
 
 
 class UUIDPk:
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
 
 
 class Timestamps:
@@ -67,4 +65,14 @@ class TenantMixin:
         ForeignKey("clinics.id", ondelete="CASCADE"),
         index=True,
         nullable=False,
+    )
+
+
+def fk(target: str, *, nullable: bool = False, ondelete: str = "RESTRICT"):
+    """Clé étrangère UUID indexée."""
+    return mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey(target, ondelete=ondelete),
+        index=True,
+        nullable=nullable,
     )

@@ -8,8 +8,8 @@ from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.database import clinic_session
 from app.core.security import TokenData, decode_access_token
-from app.db.session import clinic_session
 from app.models import User
 from app.models.enums import UserRole
 

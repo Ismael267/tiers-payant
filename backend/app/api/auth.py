@@ -1,32 +1,17 @@
-import uuid
+"""Routes d'authentification : connexion, déconnexion, utilisateur courant."""
 
 from fastapi import APIRouter, HTTPException, Response, status
-from pydantic import BaseModel, EmailStr
 from sqlalchemy import text
 
 from app.api.deps import CurrentContext
 from app.core.config import settings
+from app.core.database import SessionLocal
 from app.core.security import TokenData, create_access_token, verify_password
-from app.db.session import SessionLocal
 from app.models import Clinic
 from app.models.enums import UserRole
+from app.schemas.auth import LoginIn, MeOut
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-
-
-class LoginIn(BaseModel):
-    email: EmailStr
-    password: str
-
-
-class MeOut(BaseModel):
-    id: uuid.UUID
-    full_name: str
-    email: str
-    role: UserRole
-    clinic_id: uuid.UUID
-    clinic_name: str
-
 
 BAD_CREDENTIALS = HTTPException(
     status_code=status.HTTP_401_UNAUTHORIZED, detail="Email ou mot de passe incorrect"

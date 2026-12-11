@@ -16,8 +16,8 @@ services:
       retries: 10
 
   api:
-    build: ./apps/api
-    env_file: .env
+    build: ./backend
+    env_file: ./backend/.env
     environment:
       DATABASE_URL: postgresql+psycopg://tp_app:tp_app@db:5432/tierspayant
       MIGRATIONS_DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/tierspayant

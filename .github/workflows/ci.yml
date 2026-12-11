@@ -20,7 +20,7 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
     defaults:
       run:
-        working-directory: apps/api
+        working-directory: backend
     env:
       DATABASE_URL: postgresql+psycopg://tp_app:tp_app@localhost:5432/tierspayant
       MIGRATIONS_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/tierspayant
@@ -29,10 +29,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -e ".[dev]"
+      - run: pip install -r requirements-dev.txt
       - name: Rôle applicatif
-        run: PGPASSWORD=postgres psql -h localhost -U postgres -d tierspayant -f ../../infra/postgres/init.sql
+        run: PGPASSWORD=postgres psql -h localhost -U postgres -d tierspayant -f ../infra/postgres/init.sql
       - run: alembic upgrade head
+      - run: ruff check app tests --select F,E9
       - run: pytest -q
 
   web:

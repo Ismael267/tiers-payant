@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from app.domain.claims import ConventionRules, LineInput, check_claim, compute_split
+from app.services.claims import ConventionRules, LineInput, check_claim, compute_split
 
 
 def test_split_simple():

@@ -9,19 +9,33 @@ créances, relances et paiements.
 ## Structure
 
 ```
-apps/
-  api/   FastAPI + SQLAlchemy 2 + Alembic (toute la logique métier)
-  web/   Next.js (interface uniquement)
-infra/
-  postgres/init.sql   rôle applicatif tp_app (soumis à la RLS)
+backend/             FastAPI + SQLAlchemy 2 + Alembic (toute la logique métier)
+├── app/
+│   ├── api/          routes par module (auth, users…) + dépendances
+│   ├── core/         config, base de données, sécurité, CORS
+│   ├── integrations/ services externes (WhatsApp, Santé Connect…)
+│   ├── models/       modèles SQLAlchemy (un fichier par domaine)
+│   ├── schemas/      schémas Pydantic (entrées / sorties)
+│   ├── services/     règles métier pures (calculs, contrôles, créances)
+│   ├── utils/        utilitaires (email, S3, CinetPay, PDF…)
+│   ├── cli.py        commandes d'administration
+│   └── main.py       point d'entrée
+├── alembic/          migrations
+├── tests/
+├── docs/             documentation (onboarding développeur)
+├── .env.example      modèle de configuration (copier en .env)
+└── requirements.txt
+apps/web/            Next.js (interface uniquement)
+infra/postgres/      rôle applicatif tp_app (soumis à la RLS)
 docker-compose.yml
-.github/workflows/ci.yml
 ```
+
+Le guide détaillé pour démarrer est dans [`backend/docs/onboarding.md`](backend/docs/onboarding.md).
 
 ## Démarrage rapide
 
 ```bash
-cp .env.example .env
+cp backend/.env.example backend/.env
 docker compose up --build
 ```
 
@@ -39,7 +53,7 @@ docker compose exec api python -m app.cli create-clinic \
   --name "Clinique Démo" --commune Cocody \
   --manager-name "Awa Koné" --email gerant@exemple.ci
 
-# Sans Docker (depuis apps/api)
+# Sans Docker (depuis backend/)
 python -m app.cli create-clinic --name "Clinique Démo" \
   --manager-name "Awa Koné" --email gerant@exemple.ci
 ```
@@ -69,9 +83,9 @@ comptes de son équipe avec `POST /users` (accueil, facturation, gérant).
 docker compose up db -d
 
 # API
-cd apps/api
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
+cd backend
+python -m venv .venv && source .venv/bin/activate   # Windows : .venv\Scripts\activate
+pip install -r requirements-dev.txt
 alembic upgrade head
 uvicorn app.main:app --reload
 pytest
@@ -85,12 +99,12 @@ npm run dev
 ## Principes
 
 - **Montants en entiers (FCFA).** Jamais de nombres décimaux pour l'argent.
-- **Logique métier dans l'API uniquement** (`app/domain/`), couverte par des tests.
+- **Logique métier dans l'API uniquement** (`app/services/`), couverte par des tests.
 - **Isolation des cliniques par Row-Level Security PostgreSQL.** Chaque
-  transaction positionne `app.clinic_id` (voir `app/db/session.py`) ; sans lui,
+  transaction positionne `app.clinic_id` (voir `app/core/database.py`) ; sans lui,
   aucune ligne n'est visible. L'API se connecte avec le rôle `tp_app`, qui
   n'est pas superutilisateur. Les migrations utilisent le propriétaire des tables.
-- **Retards et reste dû calculés, jamais stockés** (`app/domain/receivables.py`).
+- **Retards et reste dû calculés, jamais stockés** (`app/services/receivables.py`).
 - **Données de santé minimales :** pas de diagnostic ni de dossier médical.
 
 ## Modèle de données (V1)

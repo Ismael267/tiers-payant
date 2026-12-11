@@ -13,7 +13,7 @@ from sqlalchemy.exc import DBAPIError, OperationalError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.db.session import clinic_session
+from app.core.database import clinic_session
 from app.models import Claim, Clinic, Coverage, Patient, Payer, PayerChannel, PayerType
 
 

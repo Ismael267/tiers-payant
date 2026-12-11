@@ -1,6 +1,6 @@
 from datetime import date
 
-from app.domain.receivables import AgingBucket, aging_bucket, is_overdue, remaining_due
+from app.services.receivables import AgingBucket, aging_bucket, is_overdue, remaining_due
 
 TODAY = date(2027, 3, 1)
 
